@@ -158,6 +158,9 @@ final class Emissor
     {
         $danfe = new \NFePHP\DA\NFe\Danfe($xmlAutorizado);
         $danfe->debugMode(false);
+        // Na importação o PIS e a COFINS pagos na DI aparecem no quadro de cálculo do imposto.
+        $danfe->exibirPIS = true;
+        $danfe->exibirIcmsInterestadual = false;
         $danfe->creditsIntegratorFooter('');
         return $danfe->render();
     }
