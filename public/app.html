@@ -2,121 +2,187 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
+<script>try{const t=localStorage.getItem("nfimp_tema");if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>NF-e de importação pela DI</title>
 <meta name="claude:search" content="Sistema web que lê o XML ou PDF de uma Declaração de Importação (DI) ou o PDF de uma DUIMP e calcula a NF-e de entrada de importação: II, IPI, PIS, COFINS, ICMS por dentro, IBS e CBS, rateio de Siscomex e AFRMM, CFOP 3102, grupo DI e dados da transportadora. Tem menu lateral, cadastro de várias empresas e notas salvas, com painel de totais e espelho no estilo DANFE. Parecido com um ERP fiscal de comércio exterior.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
-/* VOICE: sistema fiscal sério e calmo; números confiáveis, nada de enfeite
-   IDEA: uma mesa de despacho aduaneiro: a DI entra à esquerda, a nota sai montada à direita
-   PICTURE: o painel escuro de totais da nota, fixo ao lado dos itens, e a faixa de indicadores
-   COLOUR and TYPE: tinta verde-petróleo #0f2a2c na lateral, teal #0d7680 de ação, claret #990f3d para alertas; Libre Franklin
-   LAYOUT: menu lateral fixo, barra de título com empresa ativa, etapas numeradas em cartões */
-:root{color-scheme:light dark;
---bg:light-dark(#f3f5f4,#0e1213);--surface:light-dark(#ffffff,#171d1e);--soft:light-dark(#f7f9f8,#1c2324);--ink:light-dark(#142021,#e8eeed);--muted:light-dark(#5b6a69,#9aaaa8);
---line:light-dark(#e1e7e5,#2a3335);--side:#0f2a2c;--side2:#16393c;--teal:light-dark(#0d7680,#3fb3bd);--teal-soft:light-dark(#e3f2f3,#123336);--claret:light-dark(#990f3d,#ff7aa3);--claret-soft:light-dark(#fbe9ef,#3a1622);--ok:light-dark(#157347,#5fd39a);
---shadow:0 1px 2px rgba(16,42,44,.05),0 8px 24px rgba(16,42,44,.06)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+/* VOICE: sistema fiscal sério, limpo e confiável; números em destaque, nada de enfeite
+   IDEA: mesa de despacho aduaneiro: a DI entra, a nota sai montada, com o total sempre à vista
+   COLOUR and TYPE: lateral azul-marinho #0b1730, azul de ação #2453e6, verde #12a150 para ok, âmbar para homologação; Inter com números tabulares
+   LAYOUT: menu lateral fixo, barra superior fixa com empresa ativa, etapas numeradas com atalho, painel de totais fixo */
+:root{color-scheme:light;
+--bg:light-dark(#f4f6fb,#0b1020);--surface:light-dark(#ffffff,#121a2e);--soft:light-dark(#f8fafd,#172038);--ink:light-dark(#0f1a33,#e7ecf7);--ink2:light-dark(#3b4763,#b8c2d9);--muted:light-dark(#6a7591,#8f9bb8);
+--line:light-dark(#e4e8f1,#243050);--line2:light-dark(#d5dbe8,#2f3c60);
+--side:#0b1730;--side2:#13244a;--side3:#1b3062;
+--teal:light-dark(#2453e6,#6d8fff);--teal-ink:#fff;--teal-soft:light-dark(#ecf1ff,#1a2752);
+--claret:light-dark(#c0263d,#ff8a9b);--claret-soft:light-dark(#fff0f2,#3a1622);
+--amber:light-dark(#a15c00,#ffc266);--amber-soft:light-dark(#fff5e5,#3a2a10);
+--ok:light-dark(#11804a,#5fd39a);--ok-soft:light-dark(#e8f7ef,#103325);
+--shadow:0 1px 2px rgba(15,26,51,.04),0 4px 16px rgba(15,26,51,.05);
+--shadow2:0 10px 30px rgba(15,26,51,.12)}
+:root[data-theme=dark]{color-scheme:dark;--shadow:0 1px 2px rgba(0,0,0,.3);--shadow2:0 10px 30px rgba(0,0,0,.4)}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Libre Franklin",system-ui,sans-serif;overflow-x:clip}
+html{scroll-behavior:smooth;scroll-padding-top:90px}
+body{margin:0;background:var(--bg);color:var(--ink);font:14.5px/1.5 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;font-feature-settings:"cv11","ss01";-webkit-font-smoothing:antialiased;overflow-x:clip}
 pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere}
-h1,h2,h3{line-height:1.15;text-wrap:balance;margin:0}
-h1{font-size:clamp(24px,2.6vw,30px);font-weight:800}h2{font-size:17px;font-weight:700}h3{font-size:14px;font-weight:700;text-transform:none;color:var(--muted)}
-.app{display:grid;grid-template-columns:248px minmax(0,1fr);min-height:100vh}
-aside.side{background:var(--side);color:#dfeceb;padding:22px 16px;position:sticky;top:0;height:100vh;align-self:start;display:flex;flex-direction:column;gap:22px}
-.logo{display:flex;gap:10px;align-items:center;font-weight:800;font-size:16px;color:#fff;line-height:1.2}
-.logo svg{flex:none}.logo small{display:block;font-weight:500;font-size:12px;color:#9fc3c1}
-nav.menu{display:flex;flex-direction:column;gap:4px}
-nav.menu a{display:flex;gap:10px;align-items:center;color:#cfe2e0;text-decoration:none;padding:10px 12px;border-radius:9px;font-weight:600;min-height:44px}
-nav.menu a:hover{background:var(--side2)}
-nav.menu a[aria-current=page]{background:#fff;color:var(--side)}
-nav.menu svg{width:18px;height:18px;flex:none}
-.side .foot{margin-top:auto;font-size:12px;color:#9fc3c1;border-top:1px solid #24484b;padding-top:14px}
-.side .foot b{display:block;color:#fff;font-size:13px;margin-bottom:2px}
-.main{padding:0 0 48px}
-.topbar{display:flex;flex-wrap:wrap;gap:14px 24px;align-items:flex-end;justify-content:space-between;padding:26px clamp(16px,3vw,36px) 18px;background:var(--surface);border-bottom:1px solid var(--line)}
-.topbar p{margin:4px 0 0;color:var(--muted);font-size:14px}
-.crumb{font-size:12px;color:var(--muted);font-weight:600;margin-bottom:6px}
-.empbox{display:flex;gap:10px;align-items:flex-end}
-.empbox label{min-width:240px}
-.env{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;color:var(--claret);background:var(--claret-soft);border-radius:99px;padding:4px 10px;white-space:nowrap;margin-bottom:10px}
-.content{padding:22px clamp(16px,3vw,36px);max-width:1320px}
-.notice{background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--teal);padding:11px 14px;border-radius:10px;font-size:14px;margin:0 0 18px;box-shadow:var(--shadow)}
-.notice.warn{border-left-color:var(--claret);background:var(--claret-soft)}
-.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:clamp(16px,2vw,24px);margin-bottom:18px;box-shadow:var(--shadow)}
-.card-h{display:flex;gap:12px;align-items:flex-start;margin-bottom:16px}
+h1,h2,h3{line-height:1.2;text-wrap:balance;margin:0;letter-spacing:-.01em}
+h1{font-size:clamp(22px,2.2vw,26px);font-weight:750;letter-spacing:-.02em}h2{font-size:16px;font-weight:700}
+h3{font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.app{display:grid;grid-template-columns:252px minmax(0,1fr);min-height:100vh}
+
+/* lateral */
+aside.side{background:linear-gradient(180deg,var(--side) 0%,#0e1d3d 100%);color:#c9d3ea;padding:20px 14px;position:sticky;top:0;height:100vh;align-self:start;display:flex;flex-direction:column;gap:26px}
+.logo{display:flex;gap:11px;align-items:center;font-weight:750;font-size:15.5px;color:#fff;line-height:1.2;padding:4px 6px;letter-spacing:-.01em}
+.logo svg{flex:none}.logo small{display:block;font-weight:500;font-size:12px;color:#8ea0c9;letter-spacing:0}
+nav.menu{display:flex;flex-direction:column;gap:2px}
+nav.menu::before{content:"Menu";font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#6f80aa;padding:0 12px 8px}
+nav.menu a{display:flex;gap:11px;align-items:center;color:#c9d3ea;text-decoration:none;padding:9px 12px;border-radius:8px;font-weight:550;font-size:14px;min-height:42px;position:relative;transition:background .15s,color .15s}
+nav.menu a:hover{background:var(--side2);color:#fff}
+nav.menu a[aria-current=page]{background:var(--side3);color:#fff}
+nav.menu a[aria-current=page]::before{content:"";position:absolute;left:-14px;top:9px;bottom:9px;width:3px;border-radius:0 3px 3px 0;background:#6d8fff}
+nav.menu svg{width:18px;height:18px;flex:none;opacity:.9}
+.side .foot{margin-top:auto;font-size:12px;color:#8ea0c9;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.07);border-radius:12px;padding:14px}
+.side .foot b{display:block;color:#fff;font-size:13.5px;margin-bottom:2px}
+.side .foot .row{margin-top:12px;gap:8px}
+.side .foot button{min-height:32px;padding:4px 11px;font-size:12.5px;background:transparent;color:#c9d3ea;border:1px solid rgba(255,255,255,.14)}
+.side .foot button:hover{background:rgba(255,255,255,.08);color:#fff;filter:none}
+
+/* barra superior */
+.main{padding:0 0 56px}
+.topbar{position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;justify-content:space-between;padding:16px clamp(16px,3vw,36px);background:color-mix(in srgb,var(--surface) 88%,transparent);backdrop-filter:saturate(1.4) blur(10px);border-bottom:1px solid var(--line)}
+.topbar p{margin:3px 0 0;color:var(--muted);font-size:13.5px}
+.crumb{font-size:12px;color:var(--muted);font-weight:600;margin-bottom:4px}
+.empbox{display:flex;gap:12px;align-items:center}
+.empbox label{min-width:260px;display:flex;align-items:center;gap:10px;white-space:nowrap}
+.empbox label select{margin:0}
+.env{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;color:var(--amber);background:var(--amber-soft);border:1px solid color-mix(in srgb,var(--amber) 25%,transparent);border-radius:99px;padding:4px 11px;white-space:nowrap}
+.content{padding:24px clamp(16px,3vw,36px);max-width:1360px}
+
+/* avisos e cartões */
+.notice{display:flex;gap:10px;align-items:flex-start;background:var(--teal-soft);color:var(--ink2);border:1px solid color-mix(in srgb,var(--teal) 22%,transparent);padding:11px 14px;border-radius:10px;font-size:13.5px;margin:0 0 20px}
+.notice::before{content:"i";flex:none;display:grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--teal);color:#fff;font:700 12px/1 Georgia,serif;margin-top:1px}
+.notice.warn{background:var(--claret-soft);border-color:color-mix(in srgb,var(--claret) 25%,transparent)}.notice.warn::before{content:"!";background:var(--claret);font-family:inherit}
+.notice a,.notice button{color:var(--teal)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:clamp(18px,2vw,26px);margin-bottom:20px;box-shadow:var(--shadow)}
+.card-h{display:flex;gap:14px;align-items:flex-start;margin-bottom:20px}
 .card-h p{margin:3px 0 0;color:var(--muted);font-size:13.5px}
-.num{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:8px;background:var(--teal-soft);color:var(--teal);font-weight:800;font-size:14px;flex:none}
-.sec{border-top:1px solid var(--line);margin-top:18px;padding-top:16px}
-.sec>h3{margin-bottom:12px}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:12px 16px}
+span.num{display:inline-grid;place-items:center;width:32px;height:32px;border-radius:9px;background:var(--teal);color:#fff;font-weight:750;font-size:14px;flex:none;box-shadow:0 2px 6px color-mix(in srgb,var(--teal) 35%,transparent)}
+.sec{border-top:1px dashed var(--line2);margin-top:22px;padding-top:18px}
+.sec>h3{margin-bottom:14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:14px 16px}
 .grid .w2{grid-column:span 2}@media(max-width:600px){.grid .w2{grid-column:auto}}
-label{display:block;font-size:12.5px;font-weight:600;color:var(--muted)}
-input,select,textarea{display:block;width:100%;margin-top:5px;font:inherit;font-size:15px;color:var(--ink);padding:9px 11px;border:1px solid var(--line);border-radius:9px;background:var(--soft);min-height:42px;transition:border-color .15s,background .15s}
-input:hover,select:hover{border-color:light-dark(#c5d0cd,#3a4547)}
-input:focus,select:focus{background:var(--surface)}
-input:focus-visible,select:focus-visible,button:focus-visible,a:focus-visible,textarea:focus-visible,summary:focus-visible{outline:3px solid color-mix(in srgb,var(--teal) 45%,transparent);outline-offset:1px;border-color:var(--teal)}
-button{font:inherit;font-weight:700;font-size:14px;min-height:42px;padding:9px 16px;border-radius:9px;border:1px solid var(--teal);background:var(--teal);color:#fff;cursor:pointer;display:inline-flex;align-items:center;gap:8px}
-button:hover{filter:brightness(1.08)}
-button.ghost{background:var(--surface);color:var(--ink);border-color:var(--line)}
+
+/* campos e botões */
+label{display:block;font-size:12.5px;font-weight:600;color:var(--ink2)}
+input,select,textarea{display:block;width:100%;margin-top:6px;font:inherit;font-size:14.5px;color:var(--ink);padding:8px 12px;border:1px solid var(--line2);border-radius:8px;background:var(--surface);min-height:40px;transition:border-color .15s,box-shadow .15s}
+input::placeholder{color:color-mix(in srgb,var(--muted) 70%,transparent)}
+input:hover,select:hover{border-color:color-mix(in srgb,var(--teal) 40%,var(--line2))}
+input[type=file]{padding:6px;font-size:13px}
+input:focus-visible,select:focus-visible,button:focus-visible,a:focus-visible,textarea:focus-visible,summary:focus-visible{outline:none;border-color:var(--teal);box-shadow:0 0 0 3px color-mix(in srgb,var(--teal) 22%,transparent)}
+button{font:inherit;font-weight:650;font-size:14px;min-height:40px;padding:8px 16px;border-radius:8px;border:1px solid var(--teal);background:var(--teal);color:#fff;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;box-shadow:0 1px 2px rgba(15,26,51,.12);transition:filter .15s,background .15s,border-color .15s,color .15s}
+button:hover{filter:brightness(1.07)}
+button.ghost{background:var(--surface);color:var(--ink);border-color:var(--line2);box-shadow:none}
 button.ghost:hover{border-color:var(--teal);color:var(--teal);filter:none}
 button:disabled{opacity:.45;cursor:not-allowed}
 .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
-.drop{border:2px dashed color-mix(in srgb,var(--teal) 45%,var(--line));border-radius:14px;padding:28px 20px;text-align:center;background:var(--soft);display:grid;justify-items:center;gap:10px;transition:background .2s,border-color .2s}
+
+/* envio do arquivo */
+.drop{border:1.5px dashed color-mix(in srgb,var(--teal) 40%,var(--line2));border-radius:14px;padding:34px 20px;text-align:center;background:linear-gradient(180deg,var(--soft),var(--surface));display:grid;justify-items:center;gap:12px;transition:background .2s,border-color .2s,padding .2s}
 .drop.on{background:var(--teal-soft);border-color:var(--teal)}
-.drop svg{width:46px;height:46px;color:var(--teal)}
+.drop svg{width:30px;height:30px;color:var(--teal)}
+.drop .ico{display:grid;place-items:center;width:60px;height:60px;border-radius:16px;background:var(--teal-soft)}
 .drop b{font-size:16px}
-.filebtn{position:relative;overflow:hidden}
+.drop.mini{grid-template-columns:auto 1fr auto;justify-items:start;text-align:left;padding:14px 18px;gap:4px 16px;align-items:center}
+.drop.mini .ico{width:44px;height:44px;border-radius:12px;grid-row:span 2}.drop.mini svg{width:22px;height:22px}
+.drop.mini .chips{display:none}.drop.mini b{font-size:14.5px}.drop.mini .row{grid-row:span 2;grid-column:3}.drop.mini #fileMsg{grid-column:2}
+.filebtn{position:relative;overflow:hidden;display:inline-flex}
 .filebtn input{position:absolute;inset:0;opacity:0;cursor:pointer;margin:0;min-height:0}
 .chips{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
-.chip{font-size:12px;font-weight:600;padding:3px 10px;border-radius:99px;background:var(--surface);border:1px solid var(--line);color:var(--muted)}
-.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:14px;margin-bottom:18px}
-.kpi{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px 18px;box-shadow:var(--shadow)}
-.kpi span{display:block;font-size:12.5px;color:var(--muted);font-weight:600}
-.kpi b{display:block;font-size:clamp(20px,2.2vw,26px);font-weight:800;margin-top:4px;white-space:nowrap;font-variant-numeric:tabular-nums}
-.kpi small{color:var(--muted);font-size:12px}
-.kpi.dark{background:var(--side);border-color:var(--side);color:#fff}.kpi.dark span,.kpi.dark small{color:#9fc3c1}
-.split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,330px);gap:18px;align-items:start}
-@media(max-width:1100px){.split{grid-template-columns:minmax(0,1fr)}}
-.totals{background:var(--side);color:#fff;border-radius:14px;padding:22px;position:sticky;top:16px;box-shadow:var(--shadow)}
-.totals .lbl{font-size:12.5px;color:#9fc3c1;font-weight:600}
-.totals .big{font-size:clamp(28px,3vw,36px);font-weight:800;line-height:1.1;white-space:nowrap;font-variant-numeric:tabular-nums;margin:2px 0 4px}
-.totals .sub{font-size:13px;color:#cfe2e0}
-.totals dl{display:grid;grid-template-columns:1fr auto;gap:6px 12px;margin:16px 0 0;font-size:14px}
-.totals dt{color:#cfe2e0}.totals dd{margin:0;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:600}
-.totals .sep{grid-column:1/-1;border-top:1px solid #2b5154;margin:6px 0}
-table{border-collapse:collapse;width:100%;font-size:13.5px}
-th,td{padding:9px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
-thead th{font-size:12px;color:var(--muted);font-weight:700;background:var(--soft);position:sticky;top:0;white-space:nowrap}
-tbody tr:hover td{background:color-mix(in srgb,var(--teal-soft) 45%,transparent)}
+.chip{font-size:11.5px;font-weight:650;padding:3px 10px;border-radius:99px;background:var(--surface);border:1px solid var(--line2);color:var(--ink2)}
+
+/* etapas */
+.steps{position:sticky;top:79px;z-index:4;display:flex;gap:4px;overflow-x:auto;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:5px;margin-bottom:20px;box-shadow:var(--shadow)}
+.steps button{flex:1 0 auto;background:transparent;border:0;box-shadow:none;color:var(--ink2);font-weight:600;font-size:13px;min-height:36px;padding:6px 12px;border-radius:8px;justify-content:center}
+.steps button i{font-style:normal;display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--soft);border:1px solid var(--line2);font-size:11.5px;font-weight:750}
+.steps button:hover{background:var(--soft);filter:none;color:var(--teal)}
+.steps button:hover i{border-color:var(--teal);color:var(--teal)}
+
+/* indicadores */
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:16px;margin-bottom:20px}
+.kpi{position:relative;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:18px 20px;box-shadow:var(--shadow);overflow:hidden}
+.kpi::after{content:"";position:absolute;inset:0 auto 0 0;width:4px;background:var(--k,var(--teal))}
+.kpi:nth-child(1){--k:#2453e6}.kpi:nth-child(2){--k:#7c4dff}.kpi:nth-child(3){--k:#e08a00}
+.kpi span{display:block;font-size:12px;color:var(--muted);font-weight:650;text-transform:uppercase;letter-spacing:.05em}
+.kpi b{display:block;font-size:clamp(20px,2vw,25px);font-weight:750;margin-top:6px;white-space:nowrap;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.kpi small{color:var(--muted);font-size:12.5px}
+.kpi.dark{background:linear-gradient(135deg,#1a3fc4 0%,#2453e6 55%,#4a74ff 100%);border-color:transparent;color:#fff;box-shadow:0 8px 24px rgba(36,83,230,.3)}
+.kpi.dark::after{display:none}.kpi.dark span,.kpi.dark small{color:#d5e0ff}
+
+/* itens e totais */
+.split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,320px);gap:20px;align-items:start}
+@media(max-width:1150px){.split{grid-template-columns:minmax(0,1fr)}}
+.totals{background:radial-gradient(120% 80% at 100% 0%,#1e3a80 0%,transparent 60%),linear-gradient(180deg,#0e1d3d,#0b1730);color:#fff;border-radius:16px;padding:24px;position:sticky;top:140px;box-shadow:var(--shadow2)}
+.totals .lbl{font-size:12px;color:#8ea0c9;font-weight:650;text-transform:uppercase;letter-spacing:.06em}
+.totals .big{font-size:clamp(28px,2.8vw,34px);font-weight:800;line-height:1.1;white-space:nowrap;font-variant-numeric:tabular-nums;margin:6px 0 6px;letter-spacing:-.02em}
+.totals .sub{font-size:13px;color:#b9c6e6}
+.totals dl{display:grid;grid-template-columns:1fr auto;gap:8px 12px;margin:18px 0 0;font-size:13.5px;padding-top:16px;border-top:1px solid rgba(255,255,255,.1)}
+.totals dt{color:#b9c6e6}.totals dd{margin:0;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:650}
+.totals .sep{grid-column:1/-1;border-top:1px solid rgba(255,255,255,.1);margin:4px 0}
+table{border-collapse:separate;border-spacing:0;width:100%;font-size:13.5px}
+th,td{padding:10px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
+thead th{font-size:11px;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.05em;background:var(--soft);position:sticky;top:0;white-space:nowrap;border-bottom:1px solid var(--line2)}
+thead th:first-child{border-top-left-radius:8px}thead th:last-child{border-top-right-radius:8px}
+tbody tr:last-child td{border-bottom:0}
+tbody tr:hover td{background:color-mix(in srgb,var(--teal-soft) 55%,transparent)}
 td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
-td input{min-height:34px;padding:5px 8px;font-size:13.5px;margin:0;background:var(--surface)}
+td input{min-height:32px;padding:4px 8px;font-size:13.5px;margin:0}
 td input.num{text-align:right;width:84px}
 .chk{color:var(--ok);font-weight:700}.bad{color:var(--claret);font-weight:700}
+.badge{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;padding:2px 10px;border-radius:99px;background:var(--soft);border:1px solid var(--line2);color:var(--ink2);margin-top:4px}
+.badge::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.badge.chk{background:var(--ok-soft);border-color:transparent;color:var(--ok)}.badge.bad{background:var(--claret-soft);border-color:transparent;color:var(--claret)}
 .muted{color:var(--muted);font-size:13.5px}
-.danfe{border:1px solid var(--ink);border-radius:8px;overflow:hidden;background:var(--surface);font-size:13px}
-.danfe .h{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));border-bottom:1px solid var(--ink)}
-.danfe .h>div{padding:8px 10px;border-right:1px solid var(--line);border-bottom:1px solid var(--line)}
-.danfe .ttl{background:var(--soft);font-size:11px;font-weight:700;letter-spacing:.02em;padding:5px 10px;border-bottom:1px solid var(--line);color:var(--muted)}
-.danfe small{display:block;font-size:10.5px;color:var(--muted)}
-.danfe thead th{position:static}.danfe td:nth-child(2){min-width:240px}
-pre.xml{background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:12px;font-size:12px;max-height:420px}
-details summary{cursor:pointer;font-weight:700;padding:6px 0}
-.list{padding-left:18px}.list li{margin-bottom:8px}
+
+/* espelho */
+.danfe{border:1px solid var(--line2);border-radius:12px;overflow:hidden;background:var(--surface);font-size:13px}
+.danfe .h{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));border-bottom:1px solid var(--line2)}
+.danfe .h>div{padding:9px 12px;border-right:1px solid var(--line);border-bottom:1px solid var(--line)}
+.danfe .ttl{background:var(--soft);font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;padding:7px 12px;border-bottom:1px solid var(--line);color:var(--muted)}
+.danfe small{display:block;font-size:10.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.03em}
+.danfe thead th{position:static;border-radius:0}.danfe td:nth-child(2){min-width:240px}
+pre.xml{background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:14px;font-size:12px;max-height:420px}
+details summary{cursor:pointer;font-weight:650;padding:8px 0;color:var(--ink2)}
+.list{padding-left:20px;margin:0}.list li{margin-bottom:10px;color:var(--ink2)}.list li::marker{color:var(--teal)}
+
+/* empresas */
 .emps{list-style:none;padding:0;margin:0;display:grid;gap:10px}
-.emps a{display:block;padding:12px 14px;border:1px solid var(--line);border-radius:10px;text-decoration:none;color:inherit;background:var(--soft)}
-.emps a:hover{border-color:var(--teal)}
+.emps a{display:block;padding:13px 15px;border:1px solid var(--line);border-radius:10px;text-decoration:none;color:inherit;background:var(--surface);transition:border-color .15s,box-shadow .15s}
+.emps a:hover{border-color:var(--teal);box-shadow:var(--shadow)}
 .emps b{display:block}
-.empty{text-align:center;padding:28px 10px;color:var(--muted)}
+.empty{text-align:center;padding:32px 10px;color:var(--muted)}
 .hide{display:none!important}
-.login{position:fixed;inset:0;z-index:10;display:grid;place-items:center;padding:16px;background:linear-gradient(160deg,var(--side) 0 45%,var(--bg) 45%)}
-.login .card{width:min(100%,400px);margin:0}
-a.btnl{display:inline-flex;align-items:center;min-height:36px;padding:6px 12px;border:1px solid var(--line);border-radius:9px;color:var(--ink);text-decoration:none;font-weight:700;font-size:13px;background:var(--surface)}
+
+/* login */
+.login{position:fixed;inset:0;z-index:10;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);background:var(--surface)}
+.login .brand{background:radial-gradient(90% 70% at 100% 0%,#2453e6 0%,transparent 60%),radial-gradient(70% 60% at 0% 100%,#1b3062 0%,transparent 70%),#0b1730;color:#fff;padding:clamp(28px,5vw,64px);display:flex;flex-direction:column;justify-content:space-between;gap:32px}
+.login .brand h2{font-size:clamp(26px,3vw,38px);font-weight:800;letter-spacing:-.03em;max-width:15ch;line-height:1.1}
+.login .brand p{color:#b9c6e6;max-width:44ch;font-size:15px}
+.login .brand ul{list-style:none;padding:0;margin:24px 0 0;display:grid;gap:12px;color:#dbe3f7}
+.login .brand li{display:flex;gap:10px;align-items:center}
+.login .brand li::before{content:"✓";display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:rgba(255,255,255,.12);font-size:12px;font-weight:800;flex:none}
+.login .brand .logo{padding:0}
+.login .formside{display:grid;place-items:center;padding:24px;background:var(--bg)}
+.login .card{width:min(100%,400px);margin:0;padding:32px;box-shadow:var(--shadow2)}
+@media(max-width:860px){.login{grid-template-columns:1fr}.login .brand{display:none}}
+
+a.btnl{display:inline-flex;align-items:center;min-height:34px;padding:5px 12px;border:1px solid var(--line2);border-radius:8px;color:var(--ink);text-decoration:none;font-weight:650;font-size:13px;background:var(--surface)}
 a.btnl:hover{border-color:var(--teal);color:var(--teal)}
-#notaList button{min-height:36px;padding:6px 12px;font-size:13px}
-@media(max-width:900px){.app{grid-template-columns:minmax(0,1fr)}aside.side{position:static;height:auto;padding:14px 16px;gap:12px}nav.menu{flex-direction:row;flex-wrap:wrap}.side .foot{display:none}}
-@media(prefers-reduced-motion:no-preference){.kpi b,.totals .big{transition:opacity .2s}}
+#notaList button{min-height:34px;padding:5px 12px;font-size:13px}
+@media(max-width:900px){.app{grid-template-columns:minmax(0,1fr)}aside.side{position:static;height:auto;padding:14px 16px;gap:12px}nav.menu{flex-direction:row;flex-wrap:wrap}nav.menu::before{display:none}nav.menu a[aria-current=page]::before{display:none}.side .foot{display:none}.topbar{position:static}.steps{top:0}.totals{top:70px}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal}.stack td:empty{display:none}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
@@ -130,8 +196,12 @@ a.btnl:hover{border-color:var(--teal);color:var(--teal)}
   <symbol id="i-up" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M12 18v-6M9.5 14.5 12 12l2.5 2.5"/></symbol>
 </svg>
 <div id="login" class="login hide">
-  <form class="card" id="lgForm">
-    <div class="logo" style="color:var(--ink);margin-bottom:18px"><svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><rect width="34" height="34" rx="9" fill="#0d7680"/><path d="M9 23V11h9l3 3v9z" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round"/><path d="M12 17h7M12 20h5" stroke="#fff" stroke-width="2" stroke-linecap="round"/><circle cx="25" cy="24" r="5" fill="#990f3d"/></svg><div>NF-e Importação<small style="color:var(--muted)">DI e DUIMP</small></div></div>
+  <div class="brand"><div class="logo"><svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="10" fill="#2f5cf0"/><path d="M11 26V10h9l5 5v11z" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round"/><path d="M20 10v5h5" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round"/><path d="M14.5 19.5h7M14.5 22.5h5" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg><div>NF-e Importação<small>DI e DUIMP</small></div></div>
+    <div><h2>A nota de importação pronta a partir da DI.</h2><p>Envie o XML ou PDF da DI, ou o extrato da DUIMP. O sistema calcula os tributos e transmite direto à SEFAZ com o certificado da sua empresa.</p>
+    <ul><li>II, IPI, PIS, COFINS e ICMS calculados por adição</li><li>Várias empresas, cada uma com seu certificado A1</li><li>Sem custo por nota emitida</li></ul></div>
+    <small style="color:#6f80aa">Use Homologação para testar antes de emitir em Produção.</small></div>
+  <div class="formside"><form class="card" id="lgForm">
+    <div class="logo" style="color:var(--ink);margin-bottom:22px;padding:0"><svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="10" fill="#2f5cf0"/><path d="M11 26V10h9l5 5v11z" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round"/><path d="M20 10v5h5" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round"/><path d="M14.5 19.5h7M14.5 22.5h5" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg><div>NF-e Importação<small style="color:var(--muted)">DI e DUIMP</small></div></div>
     <h2 id="lg_titulo" style="font-size:22px;margin-bottom:14px">Entrar</h2>
     <div style="display:grid;gap:12px">
       <label id="lg_nomeW" class="hide">Seu nome<input id="lg_nome" autocomplete="name"></label>
@@ -141,18 +211,18 @@ a.btnl:hover{border-color:var(--teal);color:var(--teal)}
       <button id="lg_troca" type="button" class="ghost" style="justify-content:center">Criar uma conta</button>
       <p class="muted" id="lg_msg" style="margin:0" aria-live="polite"></p>
     </div>
-  </form>
+  </form></div>
 </div>
 <div class="app">
 <aside class="side">
-  <div class="logo"><svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><rect width="34" height="34" rx="9" fill="#0d7680"/><path d="M9 23V11h9l3 3v9z" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round"/><path d="M12 17h7M12 20h5" stroke="#fff" stroke-width="2" stroke-linecap="round"/><circle cx="25" cy="24" r="5" fill="#990f3d"/><path d="M23 24h4M25.5 22.5 27 24l-1.5 1.5" stroke="#fff" stroke-width="1.5" fill="none" stroke-linecap="round"/></svg><div>NF-e Importação<small>DI e DUIMP</small></div></div>
+  <div class="logo"><svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="10" fill="#2f5cf0"/><path d="M11 26V10h9l5 5v11z" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round"/><path d="M20 10v5h5" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round"/><path d="M14.5 19.5h7M14.5 22.5h5" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg><div>NF-e Importação<small>DI e DUIMP</small></div></div>
   <nav class="menu" aria-label="Seções">
     <a href="#emitir" data-v="emitir"><svg><use href="#i-doc"/></svg>Emitir nota</a>
     <a href="#notas" data-v="notas"><svg><use href="#i-list"/></svg>Notas salvas</a>
     <a href="#empresas" data-v="empresas"><svg><use href="#i-build"/></svg>Empresas</a>
     <a href="#regras" data-v="regras"><svg><use href="#i-book"/></svg>Regras de cálculo</a>
   </nav>
-  <div class="foot"><b id="who">Conectando…</b><span id="footEnv">Ambiente de teste: não transmite à SEFAZ.</span><br><button type="button" class="ghost hide" id="sair" style="margin-top:10px;min-height:34px;padding:5px 12px;background:transparent;color:#cfe2e0;border-color:#2b5154">Sair</button></div>
+  <div class="foot"><b id="who">Conectando…</b><span id="footEnv">Ambiente de teste: não transmite à SEFAZ.</span><div class="row"><button type="button" id="tema" aria-label="Alternar tema claro ou escuro">Tema escuro</button><button type="button" class="hide" id="sair">Sair</button></div></div>
 </aside>
 
 <div class="main">
@@ -168,8 +238,8 @@ a.btnl:hover{border-color:var(--teal);color:var(--teal)}
   <div class="card">
     <div class="card-h"><span class="num">1</span><div><h2>Documento de importação</h2><p>XML ou PDF da DI do Siscomex, ou PDF do extrato da DUIMP.</p></div></div>
     <div class="drop" id="drop">
-      <svg><use href="#i-up"/></svg>
-      <b>Arraste o arquivo aqui</b>
+      <span class="ico"><svg><use href="#i-up"/></svg></span>
+      <b>Arraste o arquivo da DI ou DUIMP aqui</b>
       <div class="chips"><span class="chip">DI · XML</span><span class="chip">DI · PDF</span><span class="chip">DUIMP · PDF</span></div>
       <div class="row" style="justify-content:center">
         <span class="filebtn"><button type="button" tabindex="-1">Escolher arquivo</button><input type="file" id="file" accept=".xml,.pdf,text/xml,application/pdf" aria-label="Escolher arquivo da DI ou DUIMP"></span>
@@ -188,7 +258,8 @@ a.btnl:hover{border-color:var(--teal);color:var(--teal)}
     <div class="kpi dark"><span>Total da nota</span><b id="k_nf">–</b><small id="k_nf2"></small></div>
   </div>
 
-  <div class="card">
+  <nav class="steps" aria-label="Etapas da nota"><button type="button" data-go="s2"><i>2</i>Declaração</button><button type="button" data-go="s3"><i>3</i>Itens</button><button type="button" data-go="s4"><i>4</i>Transporte</button><button type="button" data-go="s5"><i>5</i>Revisão e envio</button></nav>
+  <div class="card" id="s2">
     <div class="card-h"><span class="num">2</span><div><h2>Declaração e despesas aduaneiras</h2><p>Dados lidos do documento. Confira e ajuste se precisar.</p></div></div>
     <div class="grid">
       <label>Número da DI/DUIMP<input id="nDI"></label>
@@ -232,7 +303,7 @@ a.btnl:hover{border-color:var(--teal);color:var(--teal)}
   </div>
 
   <div class="split">
-    <div class="card">
+    <div class="card" id="s3">
       <div class="card-h"><span class="num">3</span><div><h2>Itens da nota</h2><p>Produtos = mercadoria + acréscimos; frete e seguro vão em campos próprios. II, IPI, PIS e COFINS fecham com cada adição da DI.</p></div></div>
       <div class="scroll"><table id="itens"><thead><tr><th>Código</th><th>Descrição</th><th>NCM</th><th class="n">Qtd</th><th>Un</th><th class="n">Produtos</th><th class="n">Frete</th><th class="n">Valor aduaneiro</th><th class="n">II %</th><th class="n">IPI %</th><th class="n">PIS %</th><th class="n">COFINS %</th><th class="n">II</th><th class="n">IPI</th><th class="n">PIS+COFINS</th><th class="n">BC ICMS</th><th class="n">ICMS</th></tr></thead><tbody></tbody></table></div>
     </div>
@@ -244,7 +315,7 @@ a.btnl:hover{border-color:var(--teal);color:var(--teal)}
     </aside>
   </div>
 
-  <div class="card">
+  <div class="card" id="s4">
     <div class="card-h"><span class="num">4</span><div><h2>Transporte</h2><p>Transportadora do trecho nacional e volumes. Os dados salvos vêm preenchidos na próxima nota.</p></div></div>
     <div class="grid">
       <label>Modalidade do frete<select id="modFrete"><option value="0">0 – Por conta do remetente</option><option value="1">1 – Por conta do destinatário</option><option value="2">2 – Por conta de terceiros</option><option value="9">9 – Sem frete</option></select></label>
@@ -268,7 +339,7 @@ a.btnl:hover{border-color:var(--teal);color:var(--teal)}
     </div></div>
   </div>
 
-  <div class="card">
+  <div class="card" id="s5">
     <div class="card-h"><span class="num">5</span><div><h2>Revisão, espelho e XML</h2><p>Confira o espelho no formato do DANFE antes de salvar.</p></div></div>
     <div class="grid" style="margin-bottom:16px">
       <label>Série<input id="serie" inputmode="numeric"></label>
@@ -445,6 +516,9 @@ formEmp(null);
 
 /* ---------- navegação ---------- */
 const PG={emitir:['Fiscal · Importação','Emitir NF-e de importação','Leia a DI ou a DUIMP e a nota de entrada se preenche sozinha.'],notas:['Fiscal · Importação','Notas salvas','Rascunhos gerados por você, com o XML pronto para copiar.'],empresas:['Cadastros','Empresas','Cada empresa tem sua UF, regime, alíquotas, série e certificado.'],regras:['Ajuda','Regras de cálculo','Como o sistema chega a cada valor da nota.']};
+document.querySelectorAll('.steps [data-go]').forEach(b=>b.addEventListener('click',()=>document.getElementById(b.dataset.go).scrollIntoView({block:'start'})));
+function temaTxt(){const esc=document.documentElement.dataset.theme==='dark';$('#tema').textContent=esc?'Tema claro':'Tema escuro';}
+$('#tema').addEventListener('click',()=>{const d=document.documentElement;d.dataset.theme=d.dataset.theme==='dark'?'light':'dark';try{localStorage.setItem('nfimp_tema',d.dataset.theme)}catch(e){}temaTxt();});temaTxt();
 function rota(){const v=PG[location.hash.slice(1)]?location.hash.slice(1):'emitir';
   for(const s of Object.keys(PG))$('#v-'+s).classList.toggle('hide',s!==v);
   $('#pgCrumb').textContent=PG[v][0];$('#pgTitle').textContent=PG[v][1];$('#pgSub').textContent=PG[v][2];
@@ -596,7 +670,7 @@ function aplicarDI(d){
     $('#cadImp').addEventListener('click',()=>{formEmp(null,{nome:d.imp.nome,cnpj:fmtCnpj(cn),uf:d.imp.uf,mun:d.imp.mun,end:d.imp.end,bai:d.imp.bai,cep:d.imp.cep});location.hash='empresas';});}
   $('#ufDes').value=empAtiva?empAtiva.uf:'SP';
   for(const k of ['t_nome','t_doc','t_ie','t_end','t_mun','marca'])$('#'+k).value='';$('#t_uf').value='';$('#t_ok').textContent='';if(!ultimoTransp())sugerirTransp(d);
-  preencherNum();$('#work').classList.remove('hide');calcular();
+  preencherNum();$('#work').classList.remove('hide');$('#drop').classList.add('mini');$('#drop b').textContent='Documento carregado';calcular();
 }
 function preencherNum(){if(!empAtiva){if($('#pICMS').value==='')$('#pICMS').value=18;return}$('#pICMS').value=empAtiva.icms;$('#serie').value=empAtiva.serie||1;$('#nNF').value=empAtiva.num||1;}
 
@@ -770,7 +844,7 @@ function renderNotas(){
   $('#notaList').innerHTML=notas.length?notas.map(n=>{const st=ST[n.status]||ST.rascunho;
     const acoes=SRV?`${n.status!=='autorizada'?`<button type="button" data-emit="${esc(n.id)}">Transmitir</button> `:''}<a class="ghost btnl" href="/api/notas/${encodeURIComponent(n.id)}/xml">XML</a>${n.status==='autorizada'?` <a class="ghost btnl" href="/api/notas/${encodeURIComponent(n.id)}/danfe" target="_blank" rel="noopener">DANFE</a>`:''}`
       :`<button class="ghost" data-xml="${esc(n.id)}" type="button">Copiar XML</button>`;
-    const sit=SRV?`<br><span class="${st[1]}">${st[0]}</span>${n.ambiente===2?' <span class="muted">(homologação)</span>':''}${n.cstat?`<br><span class="muted">${esc(n.cstat)} – ${esc(n.xmotivo)}</span>`:''}`:'';
+    const sit=SRV?`<br><span class="badge ${st[1]}">${st[0]}</span>${n.ambiente===2?' <span class="muted">(homologação)</span>':''}${n.cstat?`<br><span class="muted">${esc(n.cstat)} – ${esc(n.xmotivo)}</span>`:''}`:'';
     return `<tr><td>${esc(n.serie)}/${esc(n.nNF)}${sit}</td><td>${esc(nomeEmp(n))}</td><td>${esc(n.nDI)}</td><td>${esc(dataBRs(n.data))}</td><td class="n">${brl(+n.total)}</td><td><div class="row">${acoes}</div></td></tr>`}).join(''):'<tr><td colspan="6" class="empty">Nenhuma nota salva ainda. Emita uma nota e use "Salvar rascunho".</td></tr>';
 }
 $('#notaList').addEventListener('click',async ev=>{
