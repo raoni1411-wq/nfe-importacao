@@ -386,7 +386,7 @@ const LS={get:k=>{try{return JSON.parse(localStorage.getItem(k)||'[]')}catch(e){
 const col=n=>db.collection(`data/users/${uid}/lists/${n}`);
 let SRV=false;
 async function api(path,opt={}){const r=await fetch('/api/'+path,{credentials:'same-origin',...opt,headers:{'X-Nfimp':'1',...(opt.body&&!(opt.body instanceof FormData)?{'Content-Type':'application/json'}:{}),...(opt.headers||{})}});
-  let j=null;try{j=await r.json()}catch(e){}if(!r.ok){const er=new Error((j&&j.erro)||('Erro '+r.status));er.status=r.status;throw er}return j;}
+  let j=null;try{j=await r.json()}catch(e){}if(r.status===401&&SRV&&!['eu','entrar','registrar'].includes(path)){mostrarLogin();$('#lg_msg').textContent='Sua sessão expirou. Entre de novo: o que você digitou continua na tela, é só salvar outra vez.';}if(!r.ok){const er=new Error((j&&j.erro)||('Erro '+r.status));er.status=r.status;throw er}return j;}
 async function listar(n){if(SRV)return api(n);if(db){const s=await col(n).get();return s.docs.map(d=>({...d.data(),id:d.id}))}return LS.get('nfimp_'+n)}
 async function gravar(n,obj){if(SRV){const novo=!/^\d+$/.test(String(obj.id));const r=await api(n+(novo?'':'/'+obj.id),{method:'POST',body:JSON.stringify(obj)});Object.assign(obj,r);return obj}if(db){await col(n).doc(obj.id).set(obj);return}const a=LS.get('nfimp_'+n).filter(x=>x.id!==obj.id);a.push(obj);LS.set('nfimp_'+n,a)}
 async function apagar(n,id){if(SRV)return api(n+'/'+id,{method:'DELETE'});if(db){await col(n).doc(id).delete();return}LS.set('nfimp_'+n,LS.get('nfimp_'+n).filter(x=>x.id!==id))}

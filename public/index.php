@@ -7,7 +7,12 @@ use App\Db;
 use App\Emissor;
 
 $https = ($_SERVER['HTTPS'] ?? '') === 'on' || ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https';
-session_set_cookie_params(['lifetime' => 0, 'path' => '/', 'secure' => $https, 'httponly' => true, 'samesite' => 'Lax']);
+// Sessões ficam no volume persistente para o login sobreviver a reinícios e atualizações.
+$sessDir = dirname(__DIR__) . '/data/sessions';
+if (!is_dir($sessDir)) { @mkdir($sessDir, 0700, true); }
+if (is_dir($sessDir) && is_writable($sessDir)) { session_save_path($sessDir); }
+ini_set('session.gc_maxlifetime', (string) (60 * 60 * 24 * 7));
+session_set_cookie_params(['lifetime' => 60 * 60 * 24 * 7, 'path' => '/', 'secure' => $https, 'httponly' => true, 'samesite' => 'Lax']);
 session_name('nfimp');
 session_start();
 
