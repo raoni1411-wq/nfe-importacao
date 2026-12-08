@@ -363,6 +363,7 @@ a.btnl:hover{border-color:var(--teal);color:var(--teal)}
       <button id="emitir" type="button" class="hide">Salvar e transmitir à SEFAZ</button>
       <button id="copy" class="ghost" type="button">Copiar XML</button>
       <span class="muted" id="saveMsg"></span>
+      <button id="cancelar" class="ghost" type="button" style="margin-left:auto">Cancelar nota</button>
     </div>
     <details><summary>Ver XML (NF-e 4.00, sem assinatura)</summary><pre class="xml" id="xml"></pre></details>
   </div>
@@ -664,7 +665,7 @@ const EXEMPLO=`<?xml version="1.0" encoding="UTF-8"?><ListaDeclaracoes><declarac
 let itens=[],alvos={};
 const ratear=(tot,pesos)=>{const s=pesos.reduce((a,b)=>a+b,0)||1;let acc=0;return pesos.map((p,k)=>{const v=k===pesos.length-1?r2(tot-acc):r2(tot*p/s);acc+=v;return v})};
 function aplicarDI(d){
-  di=d;itens=[];alvos={};notaAtual=null;
+  di=d;itens=[];alvos={};notaAtual=null;if(typeof voltarPara!=='undefined')voltarPara='';
   for(const ad of d.adicoes){
     const pesos=ad.itens.map(i=>i.peso||0),fr=ratear(ad.frete,pesos),sg=ratear(ad.seg,pesos),vp=ratear(r2(ad.va-ad.frete-ad.seg),pesos);
     alvos[ad.n]=ad.alvo||{};
@@ -886,6 +887,17 @@ $('#previa').addEventListener('click',async()=>{
     $('#saveMsg').textContent='Prévia aberta em outra aba (sem valor fiscal). Se algo estiver errado, corrija aqui e gere de novo.';}
   catch(e){if(w)w.close();$('#saveMsg').textContent='Não foi possível gerar a prévia: '+e.message}
   finally{b.disabled=false}});
+let voltarPara='';
+$('#cancelar').addEventListener('click',()=>{const b=$('#cancelar');
+  if(b.dataset.arm!=='1'){b.dataset.arm='1';b.textContent='Confirmar: descartar esta nota';b.style.color='var(--claret)';b.style.borderColor='var(--claret)';
+    setTimeout(()=>{b.dataset.arm='';b.textContent='Cancelar nota';b.style.color='';b.style.borderColor=''},5000);return}
+  b.dataset.arm='';b.textContent='Cancelar nota';b.style.color='';b.style.borderColor='';
+  const editava=notaAtual;di=null;itens=[];notaAtual=null;infDirty=false;
+  $('#work').classList.add('hide');$('#empAviso').classList.add('hide');$('#duimpBox').classList.add('hide');
+  $('#drop').classList.remove('mini');$('#drop b').textContent='Arraste o arquivo da DI ou DUIMP aqui';$('#file').value='';$('#saveMsg').textContent='';
+  $('#fileMsg').textContent=editava?'Edição cancelada. O rascunho salvo continua em Notas salvas.':'Nota cancelada. Carregue outra DI ou DUIMP para começar.';
+  const dest=voltarPara;voltarPara='';
+  if(dest)location.hash=dest;else window.scrollTo({top:0});});
 async function editarNota(id){
   const n=notas.find(x=>String(x.id)===String(id));
   try{const r=await api('notas/'+id+'/estado');
@@ -893,7 +905,7 @@ async function editarNota(id){
     const st=r.estado;const emp=empresas.find(e=>String(e.id)===String(st.emp));if(emp)ativar(emp);
     aplicarDI(st.di);itens=st.itens||itens;
     for(const [k,v] of Object.entries(st.campos||{})){const el=document.getElementById(k);if(el&&el.type!=='file'){if(el.type==='checkbox')el.checked=v;else el.value=v}}
-    infDirty=!!st.infDirty;notaAtual=String(id);location.hash='emitir';calcular();
+    infDirty=!!st.infDirty;notaAtual=String(id);voltarPara='notas';location.hash='emitir';calcular();
     $('#saveMsg').textContent=`Editando a nota ${n?n.nNF:''}. "Salvar rascunho" e "Prévia" atualizam esta mesma nota.`;
     setTimeout(()=>document.getElementById('s2').scrollIntoView({block:'start'}),50);}
   catch(e){$('#notasMsg').textContent='Não consegui abrir a nota: '+e.message;$('#notasMsg').className='notice warn';}}
