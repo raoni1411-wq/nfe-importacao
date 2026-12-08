@@ -357,6 +357,7 @@ a.btnl:hover{border-color:var(--teal);color:var(--teal)}
     <div id="danfe" class="danfe"></div>
     <div class="row" style="margin:18px 0 10px">
       <button id="save" type="button">Salvar rascunho</button>
+      <button id="previa" type="button" class="ghost hide">Prévia da DANFE (PDF)</button>
       <button id="emitir" type="button" class="hide">Salvar e transmitir à SEFAZ</button>
       <button id="copy" class="ghost" type="button">Copiar XML</button>
       <span class="muted" id="saveMsg"></span>
@@ -484,8 +485,12 @@ async function iniciar(){
   }catch(e){db=null;$('#who').textContent='Modo local (dados só neste navegador)';}
   await carregar();
 }
+async function buscaIBGE(uf,mun){if(!SRV||!uf||!mun)return '';try{const r=await api('ibge?uf='+encodeURIComponent(uf)+'&mun='+encodeURIComponent(mun));return r.cmun||''}catch(e){return ''}}
+['e_mun','e_uf'].forEach(id=>$('#'+id).addEventListener('change',async()=>{const c=await buscaIBGE($('#e_uf').value,$('#e_mun').value.trim());if(c)$('#e_cmun').value=c;}));
+async function corrigeIBGE(){for(const e of empresas){if(/^\d{7}$/.test(e.cmun||''))continue;const c=await buscaIBGE(e.uf,e.mun);if(c){e.cmun=c;try{await gravar('empresas',e)}catch(_){}}}}
 async function carregar(){
   try{empresas=await listar('empresas');notas=await listar('notas');transps=await listar('transportadoras');renderTransp();}catch(e){nota0='Não consegui ler seus dados agora. Tente recarregar a página.';}
+  if(SRV&&empresas.some(e=>!/^\d{7}$/.test(e.cmun||''))){await corrigeIBGE();}
   empresas.sort((a,b)=>a.nome.localeCompare(b.nome));
   let pref=null;try{pref=localStorage.getItem('nfimp_ativa')}catch(e){}
   empAtiva=empresas.find(e=>e.id===(empAtiva&&empAtiva.id))||empresas.find(e=>e.id===pref)||empresas[0]||null;
@@ -515,6 +520,8 @@ $('#empDel').addEventListener('click',async()=>{if(!delArm){delArm=true;$('#empD
 $('#empForm').addEventListener('submit',async ev=>{ev.preventDefault();
   const o={id:editId||novoId()};EF.forEach(k=>o[k]=$('#e_'+k).value.trim());o.cnpj=o.cnpj.replace(/\D/g,'');
   if(!cnpjOk(o.cnpj)){$('#empMsg').textContent='CNPJ inválido.';$('#e_cnpj').focus();return}
+  if(!/^\d{7}$/.test(o.cmun)){const c=await buscaIBGE(o.uf,o.mun);if(c){o.cmun=c;$('#e_cmun').value=c}
+    else{$('#empMsg').textContent='Informe o código IBGE do município (7 dígitos). Ele é obrigatório na NF-e.';$('#e_cmun').focus();return}}
   $('#empMsg').textContent='Salvando…';
   try{await gravar('empresas',o);$('#empMsg').textContent='Empresa salva.';empAtiva={id:o.id};editId=o.id;$('#empDel').classList.remove('hide');await carregar();ativar(empresas.find(x=>x.id===o.id));
     if(di){if(di.imp&&String(di.imp.cnpj).replace(/\D/g,'')===o.cnpj)$('#empAviso').classList.add('hide');$('#ufDes').value=o.uf;preencherNum();calcular()}}
@@ -655,7 +662,7 @@ const EXEMPLO=`<?xml version="1.0" encoding="UTF-8"?><ListaDeclaracoes><declarac
 let itens=[],alvos={};
 const ratear=(tot,pesos)=>{const s=pesos.reduce((a,b)=>a+b,0)||1;let acc=0;return pesos.map((p,k)=>{const v=k===pesos.length-1?r2(tot-acc):r2(tot*p/s);acc+=v;return v})};
 function aplicarDI(d){
-  di=d;itens=[];alvos={};
+  di=d;itens=[];alvos={};notaAtual=null;
   for(const ad of d.adicoes){
     const pesos=ad.itens.map(i=>i.peso||0),fr=ratear(ad.frete,pesos),sg=ratear(ad.seg,pesos),vp=ratear(r2(ad.va-ad.frete-ad.seg),pesos);
     alvos[ad.n]=ad.alvo||{};
@@ -849,27 +856,59 @@ dz.addEventListener('drop',e=>{e.preventDefault();dz.classList.remove('on');cons
 $('#demo').addEventListener('click',()=>{aplicarDI(lerXML(EXEMPLO));$('#fileMsg').textContent='DI de exemplo carregada (dados fictícios).'});
 
 $('#copy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('#xml').textContent);$('#saveMsg').textContent='XML copiado.'}catch(e){$('#saveMsg').textContent='Não consegui copiar; abra "Ver XML" e copie manualmente.'}});
+let notaAtual=null;
+function estadoTela(){const campos={};
+  document.querySelectorAll('#work input[id],#work select[id],#work textarea[id]').forEach(el=>{if(el.type!=='file')campos[el.id]=el.type==='checkbox'?el.checked:el.value});
+  return {v:1,di,itens,campos,infDirty,emp:empAtiva?String(empAtiva.id):''};}
+async function salvarNota(){
+  if(!empAtiva)throw new Error('Cadastre a empresa antes de salvar.');
+  if(SRV&&!/^\d{7}$/.test(empAtiva.cmun||''))throw new Error('falta o código IBGE do município da empresa. Abra Empresas, confira o município e salve.');
+  const n={id:novoId(),emp:empAtiva.id,empNome:empAtiva.fant||empAtiva.nome,nDI:$('#nDI').value,serie:$('#serie').value,nNF:$('#nNF').value,data:new Date().toLocaleDateString('pt-BR'),total:R.T.nf,xml:$('#xml').textContent};
+  if(SRV){n.estado=estadoTela();
+    const r=notaAtual?await api('notas/'+notaAtual,{method:'POST',body:JSON.stringify(n)}):await api('notas',{method:'POST',body:JSON.stringify(n)});
+    Object.assign(n,r);notaAtual=r.id;}
+  else await gravar('notas',n);
+  await salvarTransp();return n;}
 $('#save').addEventListener('click',async()=>{
   if(!empAtiva){$('#saveMsg').textContent='Cadastre a empresa antes de salvar.';return}
-  const n={id:novoId(),emp:empAtiva.id,empNome:empAtiva.fant||empAtiva.nome,nDI:$('#nDI').value,serie:$('#serie').value,nNF:$('#nNF').value,data:new Date().toLocaleDateString('pt-BR'),total:R.T.nf,xml:$('#xml').textContent};
-  $('#saveMsg').textContent='Salvando…';
-  try{await gravar('notas',n);await salvarTransp();
-    if(SRV){await carregar();$('#saveMsg').textContent=`Rascunho da nota ${n.nNF} salvo em Notas salvas.`;return n}
+  const editando=!!notaAtual;$('#saveMsg').textContent='Salvando…';
+  try{const n=await salvarNota();
+    if(SRV){await carregar();$('#saveMsg').textContent=editando?`Rascunho da nota ${n.nNF} atualizado.`:`Rascunho da nota ${n.nNF} salvo em Notas salvas.`;return n}
     const prox={...empAtiva,num:String((parseInt(n.nNF,10)||0)+1)};await gravar('empresas',prox);await carregar();preencherNum();calcular();$('#saveMsg').textContent=`Rascunho da nota ${n.nNF} salvo. Próximo número: ${prox.num}.`;}
   catch(e){$('#saveMsg').textContent='Não foi possível salvar: '+e.message}});
+$('#previa').addEventListener('click',async()=>{
+  if(!empAtiva){$('#saveMsg').textContent='Cadastre a empresa antes de gerar a prévia.';return}
+  const w=window.open('about:blank','_blank');const b=$('#previa');b.disabled=true;$('#saveMsg').textContent='Gerando a prévia…';
+  try{const n=await salvarNota();await carregar();
+    if(w)w.location='/api/notas/'+encodeURIComponent(n.id)+'/previa';else location.href='/api/notas/'+encodeURIComponent(n.id)+'/previa';
+    $('#saveMsg').textContent='Prévia aberta em outra aba (sem valor fiscal). Se algo estiver errado, corrija aqui e gere de novo.';}
+  catch(e){if(w)w.close();$('#saveMsg').textContent='Não foi possível gerar a prévia: '+e.message}
+  finally{b.disabled=false}});
+async function editarNota(id){
+  const n=notas.find(x=>String(x.id)===String(id));
+  try{const r=await api('notas/'+id+'/estado');
+    if(!r.estado){$('#notasMsg').textContent='Esta nota foi salva antes da opção de edição e não pode ser reaberta. Exclua e emita de novo a partir da DI.';$('#notasMsg').className='notice warn';return}
+    const st=r.estado;const emp=empresas.find(e=>String(e.id)===String(st.emp));if(emp)ativar(emp);
+    aplicarDI(st.di);itens=st.itens||itens;
+    for(const [k,v] of Object.entries(st.campos||{})){const el=document.getElementById(k);if(el&&el.type!=='file'){if(el.type==='checkbox')el.checked=v;else el.value=v}}
+    infDirty=!!st.infDirty;notaAtual=String(id);location.hash='emitir';calcular();
+    $('#saveMsg').textContent=`Editando a nota ${n?n.nNF:''}. "Salvar rascunho" e "Prévia" atualizam esta mesma nota.`;
+    setTimeout(()=>document.getElementById('s2').scrollIntoView({block:'start'}),50);}
+  catch(e){$('#notasMsg').textContent='Não consegui abrir a nota: '+e.message;$('#notasMsg').className='notice warn';}}
 function renderNotas(){
   notas.sort((a,b)=>String(b.id).localeCompare(String(a.id),undefined,{numeric:true}));
   const ST={rascunho:['Rascunho',''],autorizada:['Autorizada','chk'],rejeitada:['Rejeitada','bad']};
   const nomeEmp=n=>n.empNome||((empresas.find(e=>String(e.id)===String(n.emp))||{}).fant)||((empresas.find(e=>String(e.id)===String(n.emp))||{}).nome)||'';
   const dataBRs=d=>/^\d{4}-/.test(d||'')?new Date(d).toLocaleDateString('pt-BR'):(d||'');
   $('#notaList').innerHTML=notas.length?notas.map(n=>{const st=ST[n.status]||ST.rascunho;
-    const acoes=SRV?`${n.status!=='autorizada'?`<button type="button" data-emit="${esc(n.id)}">Transmitir</button> `:''}<a class="ghost btnl" href="/api/notas/${encodeURIComponent(n.id)}/xml">XML</a>${n.status==='autorizada'?` <a class="ghost btnl" href="/api/notas/${encodeURIComponent(n.id)}/danfe" target="_blank" rel="noopener">DANFE</a>`:''}`
+    const acoes=SRV?`${n.status!=='autorizada'?`<button type="button" class="ghost" data-editnota="${esc(n.id)}">Editar</button> <a class="ghost btnl" href="/api/notas/${encodeURIComponent(n.id)}/previa" target="_blank" rel="noopener">Prévia PDF</a> <button type="button" data-emit="${esc(n.id)}">Transmitir</button> `:''}<a class="ghost btnl" href="/api/notas/${encodeURIComponent(n.id)}/xml">XML</a>${n.status==='autorizada'?` <a class="ghost btnl" href="/api/notas/${encodeURIComponent(n.id)}/danfe" target="_blank" rel="noopener">DANFE</a>`:''}`
       :`<button class="ghost" data-xml="${esc(n.id)}" type="button">Copiar XML</button>`;
     const sit=SRV?`<br><span class="badge ${st[1]}">${st[0]}</span>${n.ambiente===2?' <span class="muted">(homologação)</span>':''}${n.cstat?`<br><span class="muted">${esc(n.cstat)} – ${esc(n.xmotivo)}</span>`:''}`:'';
     return `<tr><td>${esc(n.serie)}/${esc(n.nNF)}${sit}</td><td>${esc(nomeEmp(n))}</td><td>${esc(n.nDI)}</td><td>${esc(dataBRs(n.data))}</td><td class="n">${brl(+n.total)}</td><td><div class="row">${acoes}</div></td></tr>`}).join(''):'<tr><td colspan="6" class="empty">Nenhuma nota salva ainda. Emita uma nota e use "Salvar rascunho".</td></tr>';
 }
 $('#notaList').addEventListener('click',async ev=>{
   const em=ev.target.closest('[data-emit]');if(em){await transmitir(em.dataset.emit,em);return}
+  const ed=ev.target.closest('[data-editnota]');if(ed){await editarNota(ed.dataset.editnota);return}
   const id=ev.target.dataset.xml;if(!id)return;const n=notas.find(x=>x.id===id);try{await navigator.clipboard.writeText(n.xml);ev.target.textContent='Copiado'}catch(e){ev.target.textContent='Falhou'}});
 async function transmitir(id,btn){if(btn){btn.disabled=true;btn.textContent='Transmitindo…'}
   try{const n=await api('notas/'+id+'/emitir',{method:'POST'});await carregar();
@@ -881,14 +920,13 @@ $('#emitir').addEventListener('click',async()=>{
   if(!empAtiva){$('#saveMsg').textContent='Cadastre a empresa antes de emitir.';return}
   if(!empAtiva.cert){$('#saveMsg').textContent='Envie o certificado A1 da empresa em Empresas antes de transmitir.';return}
   const b=$('#emitir');b.disabled=true;b.textContent='Transmitindo…';
-  try{const n={id:novoId(),emp:empAtiva.id,nDI:$('#nDI').value,serie:$('#serie').value,nNF:$('#nNF').value,total:R.T.nf,xml:$('#xml').textContent};
-    await gravar('notas',n);await salvarTransp();const r=await transmitir(n.id);
-    if(r&&r.status==='autorizada'){preencherNum();calcular();}}
+  try{const n=await salvarNota();const r=await transmitir(n.id);
+    if(r&&r.status==='autorizada'){notaAtual=null;preencherNum();calcular();}}
   catch(e){$('#saveMsg').textContent='Não foi possível transmitir: '+e.message}
   finally{b.disabled=false;b.textContent='Salvar e transmitir à SEFAZ'}});
 /* ---------- servidor: login, certificado ---------- */
 function modoServidor(me){
-  $('#who').textContent=me.nome;$('#sair').classList.remove('hide');$('#emitir').classList.remove('hide');
+  $('#who').textContent=me.nome;$('#sair').classList.remove('hide');$('#emitir').classList.remove('hide');$('#previa').classList.remove('hide');
   $('#certBox').classList.remove('hide');$('#certOff').classList.add('hide');$('#login').classList.add('hide');
   nota0='Notas transmitidas direto à SEFAZ com o certificado de cada empresa. Use Homologação para testar antes de passar para Produção.';}
 function ambienteUI(){const e=empAtiva;const prod=SRV&&e&&String(e.ambiente)==='1';

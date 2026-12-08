@@ -183,6 +183,38 @@ try {
         case 'GET empresas/:id/sefaz':
             out(Emissor::statusServico(empresa($id, uid())));
 
+        // ---------- código IBGE do município (para cMun/cMunFG) ----------
+        case 'GET ibge':
+            uid();
+            $uf = strtoupper(preg_replace('/[^A-Za-z]/', '', (string) ($_GET['uf'] ?? '')));
+            $mun = (string) ($_GET['mun'] ?? '');
+            if (strlen($uf) !== 2 || trim($mun) === '') {
+                erro('Informe UF e município.');
+            }
+            $norm = function (string $t): string {
+                $t = iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', $t) ?: $t;
+                return trim(preg_replace('/[^A-Z0-9]+/', ' ', strtoupper($t)));
+            };
+            $cache = dirname(__DIR__) . '/data/ibge-' . $uf . '.json';
+            $lista = is_file($cache) ? json_decode((string) file_get_contents($cache), true) : null;
+            if (!$lista) {
+                $ctx = stream_context_create(['http' => ['timeout' => 15, 'header' => "Accept: application/json\r\n"]]);
+                $raw = @file_get_contents('https://servicodados.ibge.gov.br/api/v1/localidades/estados/' . $uf . '/municipios', false, $ctx);
+                $lista = $raw ? json_decode($raw, true) : null;
+                if (!$lista) {
+                    erro('Não consegui consultar o IBGE agora. Digite o código do município.', 502);
+                }
+                $lista = array_map(fn($m) => ['id' => (string) $m['id'], 'nome' => $m['nome']], $lista);
+                @file_put_contents($cache, json_encode($lista, JSON_UNESCAPED_UNICODE));
+            }
+            $alvo = $norm($mun);
+            foreach ($lista as $m) {
+                if ($norm($m['nome']) === $alvo) {
+                    out(['cmun' => $m['id'], 'nome' => $m['nome']]);
+                }
+            }
+            erro('Município não encontrado no IBGE para ' . $uf . '. Confira o nome ou digite o código.', 404);
+
         // ---------- transportadoras ----------
         case 'GET transportadoras':
             out(array_map(fn($t) => (json_decode($t['dados'], true) ?: []) + ['id' => (string) $t['id']], Db::all('SELECT * FROM transportadoras WHERE usuario_id = ? ORDER BY id', [uid()])));
@@ -211,9 +243,45 @@ try {
             if ($xml === '' || strlen($xml) > 3000000) {
                 erro('XML da nota ausente.');
             }
-            $nid = Db::insert('INSERT INTO notas (usuario_id, empresa_id, serie, numero, ndi, total, xml, criado_em, atualizado_em) VALUES (?,?,?,?,?,?,?,?,?)',
-                [$u, $e['id'], (string) ($b['serie'] ?? ''), (string) ($b['nNF'] ?? ''), (string) ($b['nDI'] ?? ''), (float) ($b['total'] ?? 0), $xml, $agora, $agora]);
+            $estado = isset($b['estado']) ? json_encode($b['estado'], JSON_UNESCAPED_UNICODE) : null;
+            if ($estado !== null && strlen($estado) > 5000000) {
+                $estado = null;
+            }
+            $nid = Db::insert('INSERT INTO notas (usuario_id, empresa_id, serie, numero, ndi, total, xml, estado, criado_em, atualizado_em) VALUES (?,?,?,?,?,?,?,?,?,?)',
+                [$u, $e['id'], (string) ($b['serie'] ?? ''), (string) ($b['nNF'] ?? ''), (string) ($b['nDI'] ?? ''), (float) ($b['total'] ?? 0), $xml, $estado, $agora, $agora]);
             out(notaPublica(Db::one('SELECT * FROM notas WHERE id = ?', [$nid])));
+
+        case 'POST notas/:id':
+            // Corrigir um rascunho (ou nota rejeitada) antes de transmitir de novo.
+            $u = uid();
+            $n = Db::one('SELECT * FROM notas WHERE id = ? AND usuario_id = ?', [$id, $u]) ?: erro('Nota não encontrada.', 404);
+            if ($n['status'] === 'autorizada') {
+                erro('Nota autorizada não pode ser alterada; use carta de correção ou cancelamento.');
+            }
+            $b = corpo();
+            $e = empresa((int) ($b['emp'] ?? $n['empresa_id']), $u);
+            $xml = (string) ($b['xml'] ?? '');
+            if ($xml === '' || strlen($xml) > 3000000) {
+                erro('XML da nota ausente.');
+            }
+            $estado = isset($b['estado']) ? json_encode($b['estado'], JSON_UNESCAPED_UNICODE) : $n['estado'];
+            Db::run("UPDATE notas SET empresa_id = ?, serie = ?, numero = ?, ndi = ?, total = ?, xml = ?, estado = ?, status = 'rascunho', cstat = NULL, xmotivo = NULL, atualizado_em = ? WHERE id = ?",
+                [$e['id'], (string) ($b['serie'] ?? ''), (string) ($b['nNF'] ?? ''), (string) ($b['nDI'] ?? ''), (float) ($b['total'] ?? 0), $xml, $estado, $agora, $id]);
+            out(notaPublica(Db::one('SELECT * FROM notas WHERE id = ?', [$id])));
+
+        case 'GET notas/:id/estado':
+            $n = Db::one('SELECT estado, status FROM notas WHERE id = ? AND usuario_id = ?', [$id, uid()]) ?: erro('Nota não encontrada.', 404);
+            out(['estado' => $n['estado'] ? json_decode($n['estado'], true) : null, 'status' => $n['status']]);
+
+        case 'GET notas/:id/previa':
+            $u = uid();
+            $n = Db::one('SELECT * FROM notas WHERE id = ? AND usuario_id = ?', [$id, $u]) ?: erro('Nota não encontrada.', 404);
+            $e = empresa((int) $n['empresa_id'], $u);
+            $pdf = Emissor::previa($n['xml'], $e);
+            header('Content-Type: application/pdf');
+            header('Content-Disposition: inline; filename="previa-nota-' . $n['numero'] . '.pdf"');
+            echo $pdf;
+            exit;
 
         case 'DELETE notas/:id':
             $u = uid();

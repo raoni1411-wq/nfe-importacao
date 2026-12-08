@@ -144,6 +144,16 @@ final class Emissor
         return ['cstat' => (string) $st->cStat, 'xmotivo' => (string) $st->xMotivo];
     }
 
+    /** DANFE de conferência: nota sem assinatura e sem protocolo, sempre com a marca "sem valor fiscal". */
+    public static function previa(string $xml, array $empresa): string
+    {
+        $prep = self::preparar($xml, $empresa);
+        $dom = new \DOMDocument();
+        $dom->loadXML($prep['xml']);
+        $dom->getElementsByTagNameNS('http://www.portalfiscal.inf.br/nfe', 'tpAmb')->item(0)->nodeValue = '2';
+        return self::danfe($dom->saveXML($dom->documentElement));
+    }
+
     public static function danfe(string $xmlAutorizado): string
     {
         $danfe = new \NFePHP\DA\NFe\Danfe($xmlAutorizado);

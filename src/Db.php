@@ -30,6 +30,12 @@ final class Db
         $pdo->exec("CREATE TABLE IF NOT EXISTS notas (id $id, usuario_id BIGINT NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE, empresa_id BIGINT NOT NULL REFERENCES empresas(id) ON DELETE CASCADE,
             serie TEXT, numero TEXT, ndi TEXT, total NUMERIC, chave TEXT, status TEXT NOT NULL DEFAULT 'rascunho', cstat TEXT, xmotivo TEXT, protocolo TEXT, ambiente INTEGER,
             xml TEXT NOT NULL, xml_autorizado TEXT, criado_em TEXT NOT NULL, atualizado_em TEXT NOT NULL)");
+        // Estado da tela (DI e campos) para reabrir e corrigir o rascunho.
+        try {
+            $pdo->exec('ALTER TABLE notas ADD COLUMN estado TEXT');
+        } catch (\Throwable $e) {
+            // coluna já existe
+        }
         return self::$pdo = $pdo;
     }
 
