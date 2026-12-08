@@ -901,14 +901,20 @@ function renderNotas(){
   const nomeEmp=n=>n.empNome||((empresas.find(e=>String(e.id)===String(n.emp))||{}).fant)||((empresas.find(e=>String(e.id)===String(n.emp))||{}).nome)||'';
   const dataBRs=d=>/^\d{4}-/.test(d||'')?new Date(d).toLocaleDateString('pt-BR'):(d||'');
   $('#notaList').innerHTML=notas.length?notas.map(n=>{const st=ST[n.status]||ST.rascunho;
-    const acoes=SRV?`${n.status!=='autorizada'?`<button type="button" class="ghost" data-editnota="${esc(n.id)}">Editar</button> <a class="ghost btnl" href="/api/notas/${encodeURIComponent(n.id)}/previa" target="_blank" rel="noopener">Prévia PDF</a> <button type="button" data-emit="${esc(n.id)}">Transmitir</button> `:''}<a class="ghost btnl" href="/api/notas/${encodeURIComponent(n.id)}/xml">XML</a>${n.status==='autorizada'?` <a class="ghost btnl" href="/api/notas/${encodeURIComponent(n.id)}/danfe" target="_blank" rel="noopener">DANFE</a>`:''}`
-      :`<button class="ghost" data-xml="${esc(n.id)}" type="button">Copiar XML</button>`;
+    const acoes=SRV?`${n.status!=='autorizada'?`<button type="button" class="ghost" data-editnota="${esc(n.id)}">Editar</button> <a class="ghost btnl" href="/api/notas/${encodeURIComponent(n.id)}/previa" target="_blank" rel="noopener">Prévia PDF</a> <button type="button" data-emit="${esc(n.id)}">Transmitir</button> <button type="button" class="ghost" data-delnota="${esc(n.id)}">Excluir</button> `:''}<a class="ghost btnl" href="/api/notas/${encodeURIComponent(n.id)}/xml">XML</a>${n.status==='autorizada'?` <a class="ghost btnl" href="/api/notas/${encodeURIComponent(n.id)}/danfe" target="_blank" rel="noopener">DANFE</a>`:''}`
+      :`<button class="ghost" data-xml="${esc(n.id)}" type="button">Copiar XML</button> <button type="button" class="ghost" data-delnota="${esc(n.id)}">Excluir</button>`;
     const sit=SRV?`<br><span class="badge ${st[1]}">${st[0]}</span>${n.ambiente===2?' <span class="muted">(homologação)</span>':''}${n.cstat?`<br><span class="muted">${esc(n.cstat)} – ${esc(n.xmotivo)}</span>`:''}`:'';
     return `<tr><td>${esc(n.serie)}/${esc(n.nNF)}${sit}</td><td>${esc(nomeEmp(n))}</td><td>${esc(n.nDI)}</td><td>${esc(dataBRs(n.data))}</td><td class="n">${brl(+n.total)}</td><td><div class="row">${acoes}</div></td></tr>`}).join(''):'<tr><td colspan="6" class="empty">Nenhuma nota salva ainda. Emita uma nota e use "Salvar rascunho".</td></tr>';
 }
 $('#notaList').addEventListener('click',async ev=>{
   const em=ev.target.closest('[data-emit]');if(em){await transmitir(em.dataset.emit,em);return}
   const ed=ev.target.closest('[data-editnota]');if(ed){await editarNota(ed.dataset.editnota);return}
+  const dl=ev.target.closest('[data-delnota]');if(dl){
+    if(dl.dataset.arm!=='1'){dl.dataset.arm='1';dl.textContent='Confirmar exclusão';dl.style.color='var(--claret)';dl.style.borderColor='var(--claret)';setTimeout(()=>{if(dl.isConnected){dl.dataset.arm='';dl.textContent='Excluir';dl.style.color='';dl.style.borderColor=''}},5000);return}
+    dl.disabled=true;const id=dl.dataset.delnota;
+    try{await apagar('notas',id);if(String(notaAtual)===String(id))notaAtual=null;await carregar();$('#notasMsg').textContent='Nota excluída.';$('#notasMsg').className='notice';}
+    catch(e){dl.disabled=false;$('#notasMsg').textContent='Não foi possível excluir: '+e.message;$('#notasMsg').className='notice warn';}
+    return}
   const id=ev.target.dataset.xml;if(!id)return;const n=notas.find(x=>x.id===id);try{await navigator.clipboard.writeText(n.xml);ev.target.textContent='Copiado'}catch(e){ev.target.textContent='Falhou'}});
 async function transmitir(id,btn){if(btn){btn.disabled=true;btn.textContent='Transmitindo…'}
   try{const n=await api('notas/'+id+'/emitir',{method:'POST'});await carregar();
