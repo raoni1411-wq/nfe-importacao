@@ -73,6 +73,8 @@ span.num{display:inline-grid;place-items:center;width:32px;height:32px;border-ra
 .sec{border-top:1px dashed var(--line2);margin-top:22px;padding-top:18px}
 .sec>h3{margin-bottom:14px}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:14px 16px}
+/* rótulo em cima, campo embaixo: rótulos de 2 linhas não desalinham os campos da mesma linha */
+.grid>label{display:flex;flex-direction:column;justify-content:flex-end}.grid>label>input,.grid>label>select,.grid>label>textarea{flex:none}
 .grid .w2{grid-column:span 2}@media(max-width:600px){.grid .w2{grid-column:auto}}
 
 /* campos e botões */
@@ -284,8 +286,8 @@ a.btnl:hover{border-color:var(--teal);color:var(--teal)}
       <label>Alíquota do ICMS (%)<input id="pICMS" inputmode="decimal"></label>
       <label>Taxa Siscomex (R$)<input id="sisc" inputmode="decimal"></label>
       <label>AFRMM (R$)<input id="afrmm" inputmode="decimal" value="0"></label>
-      <label>Outras despesas aduaneiras (R$)<input id="outras" inputmode="decimal" value="0"></label>
-      <label>Valor do ICMS (R$), se quiser informar<input id="icmsMan" inputmode="decimal" placeholder="Vazio = cálculo automático"></label>
+      <label>Outras despesas (R$)<input id="outras" inputmode="decimal" value="0"></label>
+      <label>ICMS informado (R$)<input id="icmsMan" inputmode="decimal" placeholder="Vazio = automático" title="Deixe vazio para o sistema calcular o ICMS"></label>
       <label>ICMS no total da nota<select id="icmsTot"><option value="1">Somar no total</option><option value="0">Não somar</option></select></label>
       <label>IBS/CBS (teste 2026)<select id="ibsOn"><option value="1">Destacar CBS 0,9% e IBS 0,1%</option><option value="0">Não destacar</option></select></label>
     </div></div>
@@ -296,7 +298,7 @@ a.btnl:hover{border-color:var(--teal);color:var(--teal)}
         <label>Taxa de câmbio<input id="dTaxa" inputmode="decimal"></label>
         <label>Frete internacional (R$)<input id="dFrete" inputmode="decimal" value="0"></label>
         <label>Seguro (R$)<input id="dSeg" inputmode="decimal" value="0"></label>
-        <label>Acréscimos: capatazia etc. (R$)<input id="dAcr" inputmode="decimal" value="0"></label>
+        <label>Acréscimos (R$)<input id="dAcr" inputmode="decimal" value="0"></label>
       </div>
       <div class="scroll" style="margin-top:14px"><table id="ncmTab"><thead><tr><th>NCM</th><th class="n">Itens</th><th class="n">II %</th><th class="n">IPI %</th><th class="n">PIS %</th><th class="n">COFINS %</th></tr></thead><tbody></tbody></table></div>
     </div>
