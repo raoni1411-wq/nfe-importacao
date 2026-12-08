@@ -245,7 +245,7 @@ a.btnl:hover{border-color:var(--teal);color:var(--teal)}
   </div>
 
   <div class="card">
-    <div class="card-h"><span class="num">4</span><div><h2>Transporte</h2><p>Transportadora do trecho nacional e volumes. Transportadoras usadas ficam salvas para as próximas notas.</p></div></div>
+    <div class="card-h"><span class="num">4</span><div><h2>Transporte</h2><p>Transportadora do trecho nacional e volumes. Os dados salvos vêm preenchidos na próxima nota.</p></div></div>
     <div class="grid">
       <label>Modalidade do frete<select id="modFrete"><option value="0">0 – Por conta do remetente</option><option value="1">1 – Por conta do destinatário</option><option value="2">2 – Por conta de terceiros</option><option value="9">9 – Sem frete</option></select></label>
       <label class="w2">Transportadora (razão social)<input id="t_nome" list="transpDL" autocomplete="off"></label>
@@ -256,6 +256,7 @@ a.btnl:hover{border-color:var(--teal);color:var(--teal)}
       <label>UF<select id="t_uf"><option value=""></option></select></label>
     </div>
     <datalist id="transpDL"></datalist>
+    <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:12px"><button type="button" class="ghost" id="t_salvar">Salvar dados do transporte</button><span class="muted" id="t_ok" role="status"></span></div>
     <p class="muted" id="t_hint" style="margin:10px 0 0"></p>
     <div class="sec"><h3>Volumes</h3>
     <div class="grid">
@@ -594,7 +595,7 @@ function aplicarDI(d){
   if(cn&&!achou){av.innerHTML=`O importador desta DI é <b>${esc(d.imp.nome)}</b> (${esc(fmtCnpj(cn))}), que não está nas suas empresas. <button type="button" class="ghost" id="cadImp">Cadastrar com os dados da DI</button>`;av.classList.remove('hide');
     $('#cadImp').addEventListener('click',()=>{formEmp(null,{nome:d.imp.nome,cnpj:fmtCnpj(cn),uf:d.imp.uf,mun:d.imp.mun,end:d.imp.end,bai:d.imp.bai,cep:d.imp.cep});location.hash='empresas';});}
   $('#ufDes').value=empAtiva?empAtiva.uf:'SP';
-  for(const k of ['t_nome','t_doc','t_ie','t_end','t_mun','marca'])$('#'+k).value='';$('#t_uf').value='';sugerirTransp(d);
+  for(const k of ['t_nome','t_doc','t_ie','t_end','t_mun','marca'])$('#'+k).value='';$('#t_uf').value='';$('#t_ok').textContent='';if(!ultimoTransp())sugerirTransp(d);
   preencherNum();$('#work').classList.remove('hide');calcular();
 }
 function preencherNum(){if(!empAtiva){if($('#pICMS').value==='')$('#pICMS').value=18;return}$('#pICMS').value=empAtiva.icms;$('#serie').value=empAtiva.serie||1;$('#nNF').value=empAtiva.num||1;}
@@ -669,12 +670,20 @@ const docT=()=>$('#t_doc').value.replace(/\D/g,'');
 function transporta(){const n=semAcento($('#t_nome').value).trim(),d=docT();if(!n&&!d)return '';
   return `<transporta>${d.length===11?x('CPF',d):x('CNPJ',d)}${x('xNome',n.slice(0,60))}${x('IE',$('#t_ie').value.replace(/\D/g,'')||'')}${x('xEnder',semAcento($('#t_end').value).slice(0,60))}${x('xMun',semAcento($('#t_mun').value).slice(0,60))}${x('UF',$('#t_uf').value)}</transporta>`;}
 function renderTransp(){$('#transpDL').innerHTML=transps.map(t=>`<option value="${esc(t.nome)}">${esc(fmtCnpj(t.doc)||t.doc)}</option>`).join('');}
-function preencherTransp(t){if(!t)return;$('#t_nome').value=t.nome;$('#t_doc').value=fmtCnpj(t.doc)||t.doc;$('#t_ie').value=t.ie||'';$('#t_end').value=t.end||'';$('#t_mun').value=t.mun||'';$('#t_uf').value=t.uf||'';}
+function preencherTransp(t){if(!t)return;if(t.modFrete!=null&&t.modFrete!=='')$('#modFrete').value=t.modFrete;if(t.marca!=null)$('#marca').value=t.marca;$('#t_nome').value=t.nome;$('#t_doc').value=fmtCnpj(t.doc)||t.doc;$('#t_ie').value=t.ie||'';$('#t_end').value=t.end||'';$('#t_mun').value=t.mun||'';$('#t_uf').value=t.uf||'';}
 $('#t_nome').addEventListener('change',()=>{const t=transps.find(z=>z.nome.toUpperCase()===$('#t_nome').value.trim().toUpperCase());if(t)preencherTransp(t);di&&calcular();});
 async function salvarTransp(){const nome=$('#t_nome').value.trim();if(!nome)return;const d=docT();
   const ex=transps.find(z=>(d&&z.doc===d)||z.nome.toUpperCase()===nome.toUpperCase());
-  const o={id:ex?ex.id:novoId(),nome,doc:d,ie:$('#t_ie').value.trim(),end:$('#t_end').value.trim(),mun:$('#t_mun').value.trim(),uf:$('#t_uf').value};
-  if(ex&&JSON.stringify({...ex})===JSON.stringify(o))return;await gravar('transportadoras',o);}
+  const o={id:ex?ex.id:novoId(),nome,doc:d,ie:$('#t_ie').value.trim(),end:$('#t_end').value.trim(),mun:$('#t_mun').value.trim(),uf:$('#t_uf').value,
+    modFrete:$('#modFrete').value,marca:$('#marca').value.trim(),emp:empAtiva?String(empAtiva.id):'',usado:Date.now()};
+  await gravar('transportadoras',o);if(ex)Object.assign(ex,o);else transps.push(o);renderTransp();return o;}
+/* Traz o transporte da última nota desta empresa (ou de qualquer uma, se a empresa ainda não tem). */
+function ultimoTransp(){const emp=empAtiva?String(empAtiva.id):'';const por=a=>a.slice().sort((x,y)=>(y.usado||0)-(x.usado||0))[0];
+  const t=por(transps.filter(z=>z.usado&&z.emp===emp))||por(transps.filter(z=>z.usado));
+  if(!t)return null;preencherTransp(t);$('#t_hint').textContent='Dados do transporte da última nota. Altere se esta for diferente.';return t;}
+$('#t_salvar').addEventListener('click',async()=>{const ok=$('#t_ok');
+  if(!$('#t_nome').value.trim()){ok.textContent='Preencha a razão social da transportadora para salvar.';return}
+  try{await salvarTransp();ok.textContent='Salvo. Esses dados vêm preenchidos na próxima nota.';}catch(e){ok.textContent='Não consegui salvar agora. Tente de novo.';}});
 function sugerirTransp(d){$('#t_hint').textContent='';if($('#t_nome').value.trim())return;
   const rec=semAcento(d.recinto||'').toUpperCase();
   const chave=rec.replace(/^(CLIA|EADI|PORTO SECO|TECON)\W*/,'').split(/\s+/).filter(w=>w.length>3)[0]||'';

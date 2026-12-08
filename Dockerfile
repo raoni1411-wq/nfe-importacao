@@ -15,7 +15,8 @@ RUN composer install --no-dev --optimize-autoloader --no-interaction --no-script
 COPY . .
 RUN composer dump-autoload --optimize --no-dev \
  && mkdir -p data && chown -R www-data:www-data data \
- && a2enmod rewrite headers \
+ && rm -f /etc/apache2/mods-enabled/mpm_event.* /etc/apache2/mods-enabled/mpm_worker.* \
+ && a2enmod mpm_prefork rewrite headers \
  && sed -ri 's!/var/www/html!/var/www/html/public!g' /etc/apache2/sites-available/000-default.conf \
  && printf '<Directory /var/www/html/public>\n  AllowOverride None\n  RewriteEngine On\n  RewriteCond %%{REQUEST_FILENAME} !-f\n  RewriteRule ^ index.php [L]\n</Directory>\nServerTokens Prod\nServerSignature Off\n' > /etc/apache2/conf-enabled/nfimp.conf \
  && printf 'upload_max_filesize=2M\npost_max_size=8M\nexpose_php=Off\ndate.timezone=America/Sao_Paulo\nmax_execution_time=120\n' > /usr/local/etc/php/conf.d/nfimp.ini
