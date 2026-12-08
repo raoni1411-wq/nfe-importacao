@@ -1,0 +1,14 @@
+{
+  "require": {
+    "nfephp-org/sped-nfe": "^5.2",
+    "nfephp-org/sped-da": "^1.1",
+    "php": ">=8.2"
+  },
+  "autoload": {
+    "psr-4": {
+      "App\\": "src/"
+    }
+  },
+  "name": "nfimp/servidor",
+  "description": "Emissor de NF-e de importa\u00e7\u00e3o (DI/DUIMP)"
+}

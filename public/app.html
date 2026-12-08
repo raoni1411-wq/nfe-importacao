@@ -1,0 +1,813 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NF-e de importação pela DI</title>
+<meta name="claude:search" content="Sistema web que lê o XML ou PDF de uma Declaração de Importação (DI) ou o PDF de uma DUIMP e calcula a NF-e de entrada de importação: II, IPI, PIS, COFINS, ICMS por dentro, IBS e CBS, rateio de Siscomex e AFRMM, CFOP 3102, grupo DI e dados da transportadora. Tem menu lateral, cadastro de várias empresas e notas salvas, com painel de totais e espelho no estilo DANFE. Parecido com um ERP fiscal de comércio exterior.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: sistema fiscal sério e calmo; números confiáveis, nada de enfeite
+   IDEA: uma mesa de despacho aduaneiro: a DI entra à esquerda, a nota sai montada à direita
+   PICTURE: o painel escuro de totais da nota, fixo ao lado dos itens, e a faixa de indicadores
+   COLOUR and TYPE: tinta verde-petróleo #0f2a2c na lateral, teal #0d7680 de ação, claret #990f3d para alertas; Libre Franklin
+   LAYOUT: menu lateral fixo, barra de título com empresa ativa, etapas numeradas em cartões */
+:root{color-scheme:light dark;
+--bg:light-dark(#f3f5f4,#0e1213);--surface:light-dark(#ffffff,#171d1e);--soft:light-dark(#f7f9f8,#1c2324);--ink:light-dark(#142021,#e8eeed);--muted:light-dark(#5b6a69,#9aaaa8);
+--line:light-dark(#e1e7e5,#2a3335);--side:#0f2a2c;--side2:#16393c;--teal:light-dark(#0d7680,#3fb3bd);--teal-soft:light-dark(#e3f2f3,#123336);--claret:light-dark(#990f3d,#ff7aa3);--claret-soft:light-dark(#fbe9ef,#3a1622);--ok:light-dark(#157347,#5fd39a);
+--shadow:0 1px 2px rgba(16,42,44,.05),0 8px 24px rgba(16,42,44,.06)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Libre Franklin",system-ui,sans-serif;overflow-x:clip}
+pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere}
+h1,h2,h3{line-height:1.15;text-wrap:balance;margin:0}
+h1{font-size:clamp(24px,2.6vw,30px);font-weight:800}h2{font-size:17px;font-weight:700}h3{font-size:14px;font-weight:700;text-transform:none;color:var(--muted)}
+.app{display:grid;grid-template-columns:248px minmax(0,1fr);min-height:100vh}
+aside.side{background:var(--side);color:#dfeceb;padding:22px 16px;position:sticky;top:0;height:100vh;align-self:start;display:flex;flex-direction:column;gap:22px}
+.logo{display:flex;gap:10px;align-items:center;font-weight:800;font-size:16px;color:#fff;line-height:1.2}
+.logo svg{flex:none}.logo small{display:block;font-weight:500;font-size:12px;color:#9fc3c1}
+nav.menu{display:flex;flex-direction:column;gap:4px}
+nav.menu a{display:flex;gap:10px;align-items:center;color:#cfe2e0;text-decoration:none;padding:10px 12px;border-radius:9px;font-weight:600;min-height:44px}
+nav.menu a:hover{background:var(--side2)}
+nav.menu a[aria-current=page]{background:#fff;color:var(--side)}
+nav.menu svg{width:18px;height:18px;flex:none}
+.side .foot{margin-top:auto;font-size:12px;color:#9fc3c1;border-top:1px solid #24484b;padding-top:14px}
+.side .foot b{display:block;color:#fff;font-size:13px;margin-bottom:2px}
+.main{padding:0 0 48px}
+.topbar{display:flex;flex-wrap:wrap;gap:14px 24px;align-items:flex-end;justify-content:space-between;padding:26px clamp(16px,3vw,36px) 18px;background:var(--surface);border-bottom:1px solid var(--line)}
+.topbar p{margin:4px 0 0;color:var(--muted);font-size:14px}
+.crumb{font-size:12px;color:var(--muted);font-weight:600;margin-bottom:6px}
+.empbox{display:flex;gap:10px;align-items:flex-end}
+.empbox label{min-width:240px}
+.env{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;color:var(--claret);background:var(--claret-soft);border-radius:99px;padding:4px 10px;white-space:nowrap;margin-bottom:10px}
+.content{padding:22px clamp(16px,3vw,36px);max-width:1320px}
+.notice{background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--teal);padding:11px 14px;border-radius:10px;font-size:14px;margin:0 0 18px;box-shadow:var(--shadow)}
+.notice.warn{border-left-color:var(--claret);background:var(--claret-soft)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:clamp(16px,2vw,24px);margin-bottom:18px;box-shadow:var(--shadow)}
+.card-h{display:flex;gap:12px;align-items:flex-start;margin-bottom:16px}
+.card-h p{margin:3px 0 0;color:var(--muted);font-size:13.5px}
+.num{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:8px;background:var(--teal-soft);color:var(--teal);font-weight:800;font-size:14px;flex:none}
+.sec{border-top:1px solid var(--line);margin-top:18px;padding-top:16px}
+.sec>h3{margin-bottom:12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:12px 16px}
+.grid .w2{grid-column:span 2}@media(max-width:600px){.grid .w2{grid-column:auto}}
+label{display:block;font-size:12.5px;font-weight:600;color:var(--muted)}
+input,select,textarea{display:block;width:100%;margin-top:5px;font:inherit;font-size:15px;color:var(--ink);padding:9px 11px;border:1px solid var(--line);border-radius:9px;background:var(--soft);min-height:42px;transition:border-color .15s,background .15s}
+input:hover,select:hover{border-color:light-dark(#c5d0cd,#3a4547)}
+input:focus,select:focus{background:var(--surface)}
+input:focus-visible,select:focus-visible,button:focus-visible,a:focus-visible,textarea:focus-visible,summary:focus-visible{outline:3px solid color-mix(in srgb,var(--teal) 45%,transparent);outline-offset:1px;border-color:var(--teal)}
+button{font:inherit;font-weight:700;font-size:14px;min-height:42px;padding:9px 16px;border-radius:9px;border:1px solid var(--teal);background:var(--teal);color:#fff;cursor:pointer;display:inline-flex;align-items:center;gap:8px}
+button:hover{filter:brightness(1.08)}
+button.ghost{background:var(--surface);color:var(--ink);border-color:var(--line)}
+button.ghost:hover{border-color:var(--teal);color:var(--teal);filter:none}
+button:disabled{opacity:.45;cursor:not-allowed}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.drop{border:2px dashed color-mix(in srgb,var(--teal) 45%,var(--line));border-radius:14px;padding:28px 20px;text-align:center;background:var(--soft);display:grid;justify-items:center;gap:10px;transition:background .2s,border-color .2s}
+.drop.on{background:var(--teal-soft);border-color:var(--teal)}
+.drop svg{width:46px;height:46px;color:var(--teal)}
+.drop b{font-size:16px}
+.filebtn{position:relative;overflow:hidden}
+.filebtn input{position:absolute;inset:0;opacity:0;cursor:pointer;margin:0;min-height:0}
+.chips{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.chip{font-size:12px;font-weight:600;padding:3px 10px;border-radius:99px;background:var(--surface);border:1px solid var(--line);color:var(--muted)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:14px;margin-bottom:18px}
+.kpi{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px 18px;box-shadow:var(--shadow)}
+.kpi span{display:block;font-size:12.5px;color:var(--muted);font-weight:600}
+.kpi b{display:block;font-size:clamp(20px,2.2vw,26px);font-weight:800;margin-top:4px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.kpi small{color:var(--muted);font-size:12px}
+.kpi.dark{background:var(--side);border-color:var(--side);color:#fff}.kpi.dark span,.kpi.dark small{color:#9fc3c1}
+.split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,330px);gap:18px;align-items:start}
+@media(max-width:1100px){.split{grid-template-columns:minmax(0,1fr)}}
+.totals{background:var(--side);color:#fff;border-radius:14px;padding:22px;position:sticky;top:16px;box-shadow:var(--shadow)}
+.totals .lbl{font-size:12.5px;color:#9fc3c1;font-weight:600}
+.totals .big{font-size:clamp(28px,3vw,36px);font-weight:800;line-height:1.1;white-space:nowrap;font-variant-numeric:tabular-nums;margin:2px 0 4px}
+.totals .sub{font-size:13px;color:#cfe2e0}
+.totals dl{display:grid;grid-template-columns:1fr auto;gap:6px 12px;margin:16px 0 0;font-size:14px}
+.totals dt{color:#cfe2e0}.totals dd{margin:0;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:600}
+.totals .sep{grid-column:1/-1;border-top:1px solid #2b5154;margin:6px 0}
+table{border-collapse:collapse;width:100%;font-size:13.5px}
+th,td{padding:9px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
+thead th{font-size:12px;color:var(--muted);font-weight:700;background:var(--soft);position:sticky;top:0;white-space:nowrap}
+tbody tr:hover td{background:color-mix(in srgb,var(--teal-soft) 45%,transparent)}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+td input{min-height:34px;padding:5px 8px;font-size:13.5px;margin:0;background:var(--surface)}
+td input.num{text-align:right;width:84px}
+.chk{color:var(--ok);font-weight:700}.bad{color:var(--claret);font-weight:700}
+.muted{color:var(--muted);font-size:13.5px}
+.danfe{border:1px solid var(--ink);border-radius:8px;overflow:hidden;background:var(--surface);font-size:13px}
+.danfe .h{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));border-bottom:1px solid var(--ink)}
+.danfe .h>div{padding:8px 10px;border-right:1px solid var(--line);border-bottom:1px solid var(--line)}
+.danfe .ttl{background:var(--soft);font-size:11px;font-weight:700;letter-spacing:.02em;padding:5px 10px;border-bottom:1px solid var(--line);color:var(--muted)}
+.danfe small{display:block;font-size:10.5px;color:var(--muted)}
+.danfe thead th{position:static}.danfe td:nth-child(2){min-width:240px}
+pre.xml{background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:12px;font-size:12px;max-height:420px}
+details summary{cursor:pointer;font-weight:700;padding:6px 0}
+.list{padding-left:18px}.list li{margin-bottom:8px}
+.emps{list-style:none;padding:0;margin:0;display:grid;gap:10px}
+.emps a{display:block;padding:12px 14px;border:1px solid var(--line);border-radius:10px;text-decoration:none;color:inherit;background:var(--soft)}
+.emps a:hover{border-color:var(--teal)}
+.emps b{display:block}
+.empty{text-align:center;padding:28px 10px;color:var(--muted)}
+.hide{display:none!important}
+.login{position:fixed;inset:0;z-index:10;display:grid;place-items:center;padding:16px;background:linear-gradient(160deg,var(--side) 0 45%,var(--bg) 45%)}
+.login .card{width:min(100%,400px);margin:0}
+a.btnl{display:inline-flex;align-items:center;min-height:36px;padding:6px 12px;border:1px solid var(--line);border-radius:9px;color:var(--ink);text-decoration:none;font-weight:700;font-size:13px;background:var(--surface)}
+a.btnl:hover{border-color:var(--teal);color:var(--teal)}
+#notaList button{min-height:36px;padding:6px 12px;font-size:13px}
+@media(max-width:900px){.app{grid-template-columns:minmax(0,1fr)}aside.side{position:static;height:auto;padding:14px 16px;gap:12px}nav.menu{flex-direction:row;flex-wrap:wrap}.side .foot{display:none}}
+@media(prefers-reduced-motion:no-preference){.kpi b,.totals .big{transition:opacity .2s}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-doc" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></symbol>
+  <symbol id="i-build" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18M5 21V7l7-4 7 4v14M9 9h1M14 9h1M9 13h1M14 13h1M10 21v-4h4v4"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></symbol>
+  <symbol id="i-book" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M12 18v-6M9.5 14.5 12 12l2.5 2.5"/></symbol>
+</svg>
+<div id="login" class="login hide">
+  <form class="card" id="lgForm">
+    <div class="logo" style="color:var(--ink);margin-bottom:18px"><svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><rect width="34" height="34" rx="9" fill="#0d7680"/><path d="M9 23V11h9l3 3v9z" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round"/><path d="M12 17h7M12 20h5" stroke="#fff" stroke-width="2" stroke-linecap="round"/><circle cx="25" cy="24" r="5" fill="#990f3d"/></svg><div>NF-e Importação<small style="color:var(--muted)">DI e DUIMP</small></div></div>
+    <h2 id="lg_titulo" style="font-size:22px;margin-bottom:14px">Entrar</h2>
+    <div style="display:grid;gap:12px">
+      <label id="lg_nomeW" class="hide">Seu nome<input id="lg_nome" autocomplete="name"></label>
+      <label>E-mail<input id="lg_email" type="email" autocomplete="username" required></label>
+      <label>Senha<input id="lg_senha" type="password" autocomplete="current-password" required minlength="8"></label>
+      <button id="lg_btn" type="submit" style="justify-content:center">Entrar</button>
+      <button id="lg_troca" type="button" class="ghost" style="justify-content:center">Criar uma conta</button>
+      <p class="muted" id="lg_msg" style="margin:0" aria-live="polite"></p>
+    </div>
+  </form>
+</div>
+<div class="app">
+<aside class="side">
+  <div class="logo"><svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><rect width="34" height="34" rx="9" fill="#0d7680"/><path d="M9 23V11h9l3 3v9z" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round"/><path d="M12 17h7M12 20h5" stroke="#fff" stroke-width="2" stroke-linecap="round"/><circle cx="25" cy="24" r="5" fill="#990f3d"/><path d="M23 24h4M25.5 22.5 27 24l-1.5 1.5" stroke="#fff" stroke-width="1.5" fill="none" stroke-linecap="round"/></svg><div>NF-e Importação<small>DI e DUIMP</small></div></div>
+  <nav class="menu" aria-label="Seções">
+    <a href="#emitir" data-v="emitir"><svg><use href="#i-doc"/></svg>Emitir nota</a>
+    <a href="#notas" data-v="notas"><svg><use href="#i-list"/></svg>Notas salvas</a>
+    <a href="#empresas" data-v="empresas"><svg><use href="#i-build"/></svg>Empresas</a>
+    <a href="#regras" data-v="regras"><svg><use href="#i-book"/></svg>Regras de cálculo</a>
+  </nav>
+  <div class="foot"><b id="who">Conectando…</b><span id="footEnv">Ambiente de teste: não transmite à SEFAZ.</span><br><button type="button" class="ghost hide" id="sair" style="margin-top:10px;min-height:34px;padding:5px 12px;background:transparent;color:#cfe2e0;border-color:#2b5154">Sair</button></div>
+</aside>
+
+<div class="main">
+<div class="topbar">
+  <div><div class="crumb" id="pgCrumb">Fiscal · Importação</div><h1 id="pgTitle">Emitir NF-e de importação</h1><p id="pgSub">Leia a DI ou a DUIMP e a nota de entrada se preenche sozinha.</p></div>
+  <div class="empbox"><span class="env">● Homologação</span><label>Empresa ativa<select id="empSel"></select></label></div>
+</div>
+<div class="content">
+<p class="notice" id="modeNote">Versão de teste: calcula e monta a nota para conferência. Não assina nem transmite à SEFAZ.</p>
+
+<!-- EMITIR -->
+<section id="v-emitir">
+  <div class="card">
+    <div class="card-h"><span class="num">1</span><div><h2>Documento de importação</h2><p>XML ou PDF da DI do Siscomex, ou PDF do extrato da DUIMP.</p></div></div>
+    <div class="drop" id="drop">
+      <svg><use href="#i-up"/></svg>
+      <b>Arraste o arquivo aqui</b>
+      <div class="chips"><span class="chip">DI · XML</span><span class="chip">DI · PDF</span><span class="chip">DUIMP · PDF</span></div>
+      <div class="row" style="justify-content:center">
+        <span class="filebtn"><button type="button" tabindex="-1">Escolher arquivo</button><input type="file" id="file" accept=".xml,.pdf,text/xml,application/pdf" aria-label="Escolher arquivo da DI ou DUIMP"></span>
+        <button class="ghost" id="demo" type="button">Usar exemplo</button>
+      </div>
+      <p class="muted" id="fileMsg" style="margin:0">O XML da DI traz tudo, inclusive a taxa Siscomex.</p>
+    </div>
+  </div>
+
+  <div id="work" class="hide">
+  <p class="notice warn hide" id="empAviso"></p>
+  <div class="kpis">
+    <div class="kpi"><span>Valor aduaneiro</span><b id="k_va">–</b><small id="k_va2"></small></div>
+    <div class="kpi"><span>Tributos federais</span><b id="k_fed">–</b><small>II + IPI + PIS + COFINS</small></div>
+    <div class="kpi"><span>ICMS</span><b id="k_icms">–</b><small id="k_icms2"></small></div>
+    <div class="kpi dark"><span>Total da nota</span><b id="k_nf">–</b><small id="k_nf2"></small></div>
+  </div>
+
+  <div class="card">
+    <div class="card-h"><span class="num">2</span><div><h2>Declaração e despesas aduaneiras</h2><p>Dados lidos do documento. Confira e ajuste se precisar.</p></div></div>
+    <div class="grid">
+      <label>Número da DI/DUIMP<input id="nDI"></label>
+      <label>Data de registro<input id="dDI" type="date"></label>
+      <label>Data do desembaraço<input id="dDes" type="date"></label>
+      <label>Local do desembaraço<input id="xLoc"></label>
+      <label>UF do desembaraço<select id="ufDes"></select></label>
+      <label>Via de transporte<select id="via"></select></label>
+      <label>Forma de importação<select id="interm"><option value="1">1 – Por conta própria</option><option value="2">2 – Por conta e ordem</option><option value="3">3 – Por encomenda</option></select></label>
+      <label>Conhecimento de embarque<input id="bl"></label>
+      <label>Referência interna<input id="ref"></label>
+    </div>
+    <div class="sec"><h3>Remetente no exterior</h3>
+    <div class="grid">
+      <label class="w2">Fornecedor (exportador)<input id="forn"></label>
+      <label class="w2">Endereço<input id="fornEnd"></label>
+      <label>País (código BACEN)<input id="pais" inputmode="numeric"></label>
+      <label>Nome do país<input id="paisNome"></label>
+    </div></div>
+    <div class="sec"><h3>Despesas e ICMS</h3>
+    <div class="grid">
+      <label>Alíquota do ICMS (%)<input id="pICMS" inputmode="decimal"></label>
+      <label>Taxa Siscomex (R$)<input id="sisc" inputmode="decimal"></label>
+      <label>AFRMM (R$)<input id="afrmm" inputmode="decimal" value="0"></label>
+      <label>Outras despesas aduaneiras (R$)<input id="outras" inputmode="decimal" value="0"></label>
+      <label>ICMS no total da nota<select id="icmsTot"><option value="1">Somar no total</option><option value="0">Não somar</option></select></label>
+      <label>IBS/CBS (teste 2026)<select id="ibsOn"><option value="1">Destacar CBS 0,9% e IBS 0,1%</option><option value="0">Não destacar</option></select></label>
+    </div></div>
+    <div id="duimpBox" class="sec hide">
+      <h3>DUIMP: valores que o extrato não traz</h3>
+      <p class="muted" style="margin:-4px 0 12px">Informe os totais em reais. O frete é rateado pelo peso líquido; seguro e acréscimos, pelo valor. As alíquotas valem para todos os itens da NCM.</p>
+      <div class="grid">
+        <label>Taxa de câmbio<input id="dTaxa" inputmode="decimal"></label>
+        <label>Frete internacional (R$)<input id="dFrete" inputmode="decimal" value="0"></label>
+        <label>Seguro (R$)<input id="dSeg" inputmode="decimal" value="0"></label>
+        <label>Acréscimos: capatazia etc. (R$)<input id="dAcr" inputmode="decimal" value="0"></label>
+      </div>
+      <div class="scroll" style="margin-top:14px"><table id="ncmTab"><thead><tr><th>NCM</th><th class="n">Itens</th><th class="n">II %</th><th class="n">IPI %</th><th class="n">PIS %</th><th class="n">COFINS %</th></tr></thead><tbody></tbody></table></div>
+    </div>
+    <p class="muted" id="diCheck" style="margin:14px 0 0"></p>
+  </div>
+
+  <div class="split">
+    <div class="card">
+      <div class="card-h"><span class="num">3</span><div><h2>Itens da nota</h2><p>Produtos = mercadoria + acréscimos; frete e seguro vão em campos próprios. II, IPI, PIS e COFINS fecham com cada adição da DI.</p></div></div>
+      <div class="scroll"><table id="itens"><thead><tr><th>Código</th><th>Descrição</th><th>NCM</th><th class="n">Qtd</th><th>Un</th><th class="n">Produtos</th><th class="n">Frete</th><th class="n">Valor aduaneiro</th><th class="n">II %</th><th class="n">IPI %</th><th class="n">PIS %</th><th class="n">COFINS %</th><th class="n">II</th><th class="n">IPI</th><th class="n">PIS+COFINS</th><th class="n">BC ICMS</th><th class="n">ICMS</th></tr></thead><tbody></tbody></table></div>
+    </div>
+    <aside class="totals" aria-live="polite">
+      <div class="lbl">Total da nota</div>
+      <div class="big" id="tNF">R$ 0,00</div>
+      <div class="sub" id="tCusto"></div>
+      <dl id="tList"></dl>
+    </aside>
+  </div>
+
+  <div class="card">
+    <div class="card-h"><span class="num">4</span><div><h2>Transporte</h2><p>Transportadora do trecho nacional e volumes. Transportadoras usadas ficam salvas para as próximas notas.</p></div></div>
+    <div class="grid">
+      <label>Modalidade do frete<select id="modFrete"><option value="0">0 – Por conta do remetente</option><option value="1">1 – Por conta do destinatário</option><option value="2">2 – Por conta de terceiros</option><option value="9">9 – Sem frete</option></select></label>
+      <label class="w2">Transportadora (razão social)<input id="t_nome" list="transpDL" autocomplete="off"></label>
+      <label>CNPJ ou CPF<input id="t_doc" inputmode="numeric"></label>
+      <label>Inscrição estadual<input id="t_ie"></label>
+      <label class="w2">Endereço<input id="t_end"></label>
+      <label>Município<input id="t_mun"></label>
+      <label>UF<select id="t_uf"><option value=""></option></select></label>
+    </div>
+    <datalist id="transpDL"></datalist>
+    <p class="muted" id="t_hint" style="margin:10px 0 0"></p>
+    <div class="sec"><h3>Volumes</h3>
+    <div class="grid">
+      <label>Quantidade<input id="qVol" inputmode="numeric"></label>
+      <label>Espécie<input id="esp"></label>
+      <label>Marca<input id="marca"></label>
+      <label>Peso bruto (kg)<input id="pesoB" inputmode="decimal"></label>
+      <label>Peso líquido (kg)<input id="pesoL" inputmode="decimal"></label>
+    </div></div>
+  </div>
+
+  <div class="card">
+    <div class="card-h"><span class="num">5</span><div><h2>Revisão, espelho e XML</h2><p>Confira o espelho no formato do DANFE antes de salvar.</p></div></div>
+    <div class="grid" style="margin-bottom:16px">
+      <label>Série<input id="serie" inputmode="numeric"></label>
+      <label>Número da nota<input id="nNF" inputmode="numeric"></label>
+      <label>Natureza da operação<input id="natOp" value="IMPORTACAO"></label>
+      <label>CFOP<select id="cfop"><option value="3102">3102 – Compra para comercialização</option><option value="3101">3101 – Compra para industrialização</option><option value="3551">3551 – Compra de ativo imobilizado</option><option value="3556">3556 – Uso e consumo</option></select></label>
+    </div>
+    <div id="danfe" class="danfe"></div>
+    <div class="row" style="margin:18px 0 10px">
+      <button id="save" type="button">Salvar rascunho</button>
+      <button id="emitir" type="button" class="hide">Salvar e transmitir à SEFAZ</button>
+      <button id="copy" class="ghost" type="button">Copiar XML</button>
+      <span class="muted" id="saveMsg"></span>
+    </div>
+    <details><summary>Ver XML (NF-e 4.00, sem assinatura)</summary><pre class="xml" id="xml"></pre></details>
+  </div>
+  </div>
+</section>
+
+<!-- EMPRESAS -->
+<section id="v-empresas" class="hide">
+  <div class="split" style="grid-template-columns:minmax(0,1fr) minmax(0,320px)">
+  <form class="card" id="empForm">
+    <div class="card-h"><span class="num"><svg width="16" height="16"><use href="#i-build"/></svg></span><div><h2 id="empTitle">Nova empresa</h2><p>Os cálculos seguem a UF, o regime e as alíquotas cadastrados aqui.</p></div></div>
+    <h3>Identificação</h3>
+    <div class="grid" style="margin-top:10px">
+      <label class="w2">Razão social<input id="e_nome" required></label>
+      <label>Nome fantasia<input id="e_fant"></label>
+      <label>CNPJ<input id="e_cnpj" required inputmode="numeric" placeholder="00.000.000/0000-00"></label>
+      <label>Inscrição estadual<input id="e_ie"></label>
+    </div>
+    <div class="sec"><h3>Endereço</h3><div class="grid">
+      <label class="w2">Logradouro e número<input id="e_end"></label>
+      <label>Bairro<input id="e_bai"></label>
+      <label>CEP<input id="e_cep" inputmode="numeric"></label>
+      <label>Município<input id="e_mun"></label>
+      <label>Código IBGE do município<input id="e_cmun" inputmode="numeric"></label>
+      <label>UF<select id="e_uf"></select></label>
+    </div></div>
+    <div class="sec"><h3>Tributação</h3><div class="grid">
+      <label>Regime tributário<select id="e_reg"><option value="1">Simples Nacional</option><option value="2">Lucro Presumido</option><option value="3">Lucro Real</option></select></label>
+      <label>Contribuinte do IPI<select id="e_ipi"><option value="1">Sim (crédito de IPI)</option><option value="0">Não</option></select></label>
+      <label>Alíquota de ICMS padrão (%)<input id="e_icms" inputmode="decimal"></label>
+      <label>FCP (%)<input id="e_fcp" inputmode="decimal" value="0"></label>
+      <label>Redução da base do ICMS (%)<input id="e_red" inputmode="decimal" value="0"></label>
+      <label>COFINS-Importação (%)<input id="e_cof" inputmode="decimal" value="9.65"></label>
+    </div></div>
+    <div class="sec"><h3>Numeração e certificado</h3><div class="grid">
+      <label>Série da NF-e<input id="e_serie" inputmode="numeric" value="1"></label>
+      <label>Próximo número<input id="e_num" inputmode="numeric" value="1"></label>
+      <label>Ambiente da SEFAZ<select id="e_ambiente"><option value="2">Homologação (teste, sem valor fiscal)</option><option value="1">Produção</option></select></label>
+    </div>
+    <div id="certBox" class="hide" style="margin-top:14px">
+      <div class="grid">
+        <label class="w2">Certificado digital A1 (.pfx)<input type="file" id="certFile" accept=".pfx,.p12"></label>
+        <label>Senha do certificado<input type="password" id="certSenha" autocomplete="new-password"></label>
+        <div style="align-self:end"><button type="button" class="ghost" id="certEnviar">Enviar certificado</button></div>
+      </div>
+      <p class="muted" id="certInfo" style="margin:10px 0 0">Salve a empresa e depois envie o certificado. Ele é guardado criptografado no servidor e só é usado para assinar as notas.</p>
+    </div>
+    <p class="muted" id="certOff">O envio do certificado e a transmissão à SEFAZ funcionam na versão com servidor.</p></div>
+    <div class="row" style="margin-top:16px"><button type="submit">Salvar empresa</button><button type="button" class="ghost" id="empNew">Nova</button><button type="button" class="ghost hide" id="empDel">Excluir</button><span class="muted" id="empMsg"></span></div>
+  </form>
+  <div class="card"><div class="card-h"><div><h2>Empresas cadastradas</h2><p>Clique para editar.</p></div></div><ul class="emps" id="empList"></ul></div>
+  </div>
+</section>
+
+<!-- NOTAS -->
+<section id="v-notas" class="hide">
+  <p class="notice hide" id="notasMsg"></p>
+  <div class="card"><div class="scroll"><table class="stack"><thead><tr><th>Nota</th><th>Empresa</th><th>DI/DUIMP</th><th>Data</th><th class="n">Total</th><th></th></tr></thead><tbody id="notaList"></tbody></table></div></div>
+</section>
+
+<!-- REGRAS -->
+<section id="v-regras" class="hide">
+<div class="card">
+<ul class="list">
+<li>Valor aduaneiro (VA) = mercadoria + acréscimos + frete + seguro internacionais, como consta em cada adição da DI. Na nota, "valor dos produtos" = VA − frete − seguro, e frete e seguro vão nos campos próprios.</li>
+<li>II = VA × alíquota. IPI = (VA + II) × alíquota. PIS-Importação = VA × 2,10% e COFINS-Importação = VA × 9,65% (Lei 10.865/2004). Quando a DI traz o valor de cada adição, o último item da adição absorve o arredondamento para fechar com a DI.</li>
+<li>ICMS "por dentro": BC = (VA + II + IPI + PIS + COFINS + Siscomex + AFRMM + outras despesas aduaneiras) ÷ (1 − alíquota). Os acréscimos (capatazia, taxa do CE) já estão no VA e não são somados de novo.</li>
+<li>Outras despesas da nota = PIS + COFINS + Siscomex + AFRMM + outras despesas aduaneiras.</li>
+<li>Total da nota = produtos + frete + seguro + II + IPI + outras despesas + ICMS (o ICMS pode ser retirado do total).</li>
+<li>IBS/CBS 2026 (fase de teste da LC 214/2025): CBS 0,9% e IBS 0,1% sobre VA + II + Siscomex + AFRMM + PIS + COFINS (art. 69, sem IPI e ICMS). Incluir PIS/COFINS nessa base é uma suposição a confirmar.</li>
+<li>Simples Nacional: ICMS com CSOSN 900 e PIS/COFINS CST 70. Lucro Presumido: CST 70. Lucro Real: CST 50 (com crédito). IPI CST 00 se a empresa é contribuinte, senão 49.</li>
+<li>DUIMP: o extrato em PDF não traz frete, seguro nem tributos, que são informados na tela. No XML, o grupo de importação usa o número da DUIMP e o número do item em nSeqAdic.</li>
+</ul></div>
+</section>
+</div></div></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const r2=x=>Math.round((x+Number.EPSILON)*100)/100;
+const brl=x=>(x||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+const n2=x=>(x||0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
+const pf=v=>{if(v==null||v==='')return 0;const s=String(v).trim();if(s.includes(','))return parseFloat(s.replace(/\./g,'').replace(',','.'))||0;return parseFloat(s)||0};
+const f2=x=>(x||0).toFixed(2);
+const semAcento=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+const UF={AC:[12,19,0],AL:[27,19,1],AM:[13,20,0],AP:[16,18,0],BA:[29,20.5,0],CE:[23,20,0],DF:[53,20,0],ES:[32,17,0],GO:[52,19,0],MA:[21,23,0],MG:[31,18,0],MS:[50,17,0],MT:[51,17,0],PA:[15,19,0],PB:[25,20,0],PE:[26,20.5,0],PI:[22,22.5,0],PR:[41,19.5,0],RJ:[33,20,2],RN:[24,20,0],RO:[11,19.5,0],RR:[14,20,0],RS:[43,17,0],SC:[42,17,0],SE:[28,20,0],SP:[35,18,0],TO:[17,20,0]};
+const VIAS=['Marítima','Fluvial','Lacustre','Aérea','Postal','Ferroviária','Rodoviária','Conduto / rede de transmissão','Meios próprios','Entrada / saída ficta','Courier','Em mãos','Por reboque'];
+// código de país do Siscomex (3 dígitos) -> código BACEN usado na NF-e
+const PAIS={160:'1600',161:'1619',351:'3514',249:'2496',23:'0230',399:'3999',190:'1902',361:'3611',858:'8583',493:'4936',245:'2453',275:'2755',628:'6289',386:'3867',767:'7676',741:'7412',63:'0639',105:'1058',586:'5860',845:'8451',87:'0876',573:'5738',149:'1490'};
+const UNID={UNIDADE:'UN',PECA:'PC','PEÇA':'PC',PAR:'PAR',DUZIA:'DZ','DÚZIA':'DZ',CAIXA:'CX',CONJUNTO:'CJ',JOGO:'JG',METRO:'M','METRO QUADRADO':'M2','METRO CUBICO':'M3',LITRO:'L',MILHEIRO:'MIL',QUILOGRAMA:'KG','QUILOGRAMA LIQUIDO':'KG',KG:'KG',ROLO:'RL',PACOTE:'PCT',GRAMA:'G',TONELADA:'TON'};
+const un=s=>{s=String(s||'UN').trim().toUpperCase();return UNID[s]||UNID[semAcento(s)]||semAcento(s).slice(0,6)};
+const ufOpts=Object.keys(UF).map(u=>`<option>${u}</option>`).join('');
+$('#e_uf').innerHTML=ufOpts;$('#ufDes').innerHTML=ufOpts;$('#t_uf').innerHTML='<option value=""></option>'+ufOpts;
+$('#via').innerHTML=VIAS.map((v,i)=>`<option value="${i+1}">${i+1} – ${v}</option>`).join('');
+$('#e_uf').addEventListener('change',()=>{const u=UF[$('#e_uf').value];$('#e_icms').value=u[1];$('#e_fcp').value=u[2]});
+
+/* ---------- armazenamento: conta Claude (db) ou navegador ---------- */
+let transps=[];let db=null,uid=null,empresas=[],notas=[],empAtiva=null,di=null;
+const LS={get:k=>{try{return JSON.parse(localStorage.getItem(k)||'[]')}catch(e){return[]}},set:(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const col=n=>db.collection(`data/users/${uid}/lists/${n}`);
+let SRV=false;
+async function api(path,opt={}){const r=await fetch('/api/'+path,{credentials:'same-origin',...opt,headers:{'X-Nfimp':'1',...(opt.body&&!(opt.body instanceof FormData)?{'Content-Type':'application/json'}:{}),...(opt.headers||{})}});
+  let j=null;try{j=await r.json()}catch(e){}if(!r.ok){const er=new Error((j&&j.erro)||('Erro '+r.status));er.status=r.status;throw er}return j;}
+async function listar(n){if(SRV)return api(n);if(db){const s=await col(n).get();return s.docs.map(d=>({...d.data(),id:d.id}))}return LS.get('nfimp_'+n)}
+async function gravar(n,obj){if(SRV){const novo=!/^\d+$/.test(String(obj.id));const r=await api(n+(novo?'':'/'+obj.id),{method:'POST',body:JSON.stringify(obj)});Object.assign(obj,r);return obj}if(db){await col(n).doc(obj.id).set(obj);return}const a=LS.get('nfimp_'+n).filter(x=>x.id!==obj.id);a.push(obj);LS.set('nfimp_'+n,a)}
+async function apagar(n,id){if(SRV)return api(n+'/'+id,{method:'DELETE'});if(db){await col(n).doc(id).delete();return}LS.set('nfimp_'+n,LS.get('nfimp_'+n).filter(x=>x.id!==id))}
+const novoId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+let nota0='';
+async function iniciar(){
+  nota0=$('#modeNote').textContent;
+  if(!window.claude&&location.protocol.startsWith('http')){
+    try{const me=await api('eu');SRV=true;modoServidor(me);await carregar();return}
+    catch(e){if(e.status===401){SRV=true;mostrarLogin();return}}
+  }
+  try{
+    const user=window.claude?await claude.use('user'):null;
+    db=window.claude?await claude.use('db'):null;
+    if(user&&db){uid=await user.id();const me=await user.me();$('#who').textContent='Conectado como '+(me&&me.name||'você');}
+    else{db=null;$('#who').textContent='Modo local (dados só neste navegador)';nota0+=' Sem login disponível agora: os cadastros ficam salvos só neste navegador.';}
+  }catch(e){db=null;$('#who').textContent='Modo local (dados só neste navegador)';}
+  await carregar();
+}
+async function carregar(){
+  try{empresas=await listar('empresas');notas=await listar('notas');transps=await listar('transportadoras');renderTransp();}catch(e){nota0='Não consegui ler seus dados agora. Tente recarregar a página.';}
+  empresas.sort((a,b)=>a.nome.localeCompare(b.nome));
+  let pref=null;try{pref=localStorage.getItem('nfimp_ativa')}catch(e){}
+  empAtiva=empresas.find(e=>e.id===(empAtiva&&empAtiva.id))||empresas.find(e=>e.id===pref)||empresas[0]||null;
+  renderEmpresas();renderNotas();
+  $('#modeNote').innerHTML=esc(nota0)+(empresas.length?'':' <b>Comece cadastrando sua empresa em <a href="#empresas">Empresas</a>.</b>');
+  if(di)calcular();
+}
+function ativar(e){empAtiva=e;try{localStorage.setItem('nfimp_ativa',e?e.id:'')}catch(_){}renderEmpresas();}
+function renderEmpresas(){ambienteUI();
+  $('#empSel').innerHTML=empresas.length?empresas.map(e=>`<option value="${esc(e.id)}"${e===empAtiva?' selected':''}>${esc(e.fant||e.nome)} · ${esc(e.uf)}</option>`).join(''):'<option value="">Nenhuma empresa</option>';
+  const reg={1:'Simples Nacional',2:'Lucro Presumido',3:'Lucro Real'};
+  $('#empList').innerHTML=empresas.length?empresas.map(e=>`<li><a href="#empresas" data-edit="${esc(e.id)}"><b>${esc(e.nome)}</b><span class="muted">${esc(fmtCnpj(e.cnpj))} · ${esc(e.uf)} · ${reg[e.reg]} · ICMS ${esc(e.icms)}%</span></a></li>`).join(''):'<li class="empty">Nenhuma empresa ainda.</li>';
+}
+$('#empSel').addEventListener('change',e=>{ativar(empresas.find(x=>x.id===e.target.value)||null);if(di){preencherNum();calcular()}});
+const fmtCnpj=c=>String(c||'').replace(/\D/g,'').replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/,'$1.$2.$3/$4-$5');
+function cnpjOk(c){c=String(c).replace(/\D/g,'');if(c.length!==14||/^(\d)\1+$/.test(c))return false;const dv=n=>{let s=0,p=n-7;for(let i=0;i<n;i++){s+=+c[i]*p--;if(p<2)p=9}const r=s%11;return r<2?0:11-r};return dv(12)==+c[12]&&dv(13)==+c[13]}
+const EF=['nome','fant','cnpj','ie','uf','mun','cmun','end','bai','cep','reg','ipi','icms','fcp','red','cof','serie','num','ambiente'];
+let editId=null;
+function formEmp(e,pre){editId=e?e.id:null;$('#empTitle').textContent=e?'Editar empresa':'Nova empresa';$('#empDel').classList.toggle('hide',!e);
+  certUI(e);if(e){EF.forEach(k=>{$('#e_'+k).value=e[k]??''});if(!e.ambiente)$('#e_ambiente').value='2';return}
+  $('#empForm').reset();$('#e_uf').value=(pre&&UF[pre.uf])?pre.uf:'SP';$('#e_uf').dispatchEvent(new Event('change'));
+  if(pre)for(const k in pre)if(k!=='uf'&&$('#e_'+k))$('#e_'+k).value=pre[k];}
+$('#empList').addEventListener('click',ev=>{const a=ev.target.closest('[data-edit]');const id=a&&a.dataset.edit;if(id)formEmp(empresas.find(x=>x.id===id))});
+$('#empNew').addEventListener('click',()=>formEmp(null));
+let delArm=false;
+$('#empDel').addEventListener('click',async()=>{if(!delArm){delArm=true;$('#empDel').textContent='Confirmar exclusão';return}delArm=false;$('#empDel').textContent='Excluir';await apagar('empresas',editId);if(empAtiva&&empAtiva.id===editId)empAtiva=null;formEmp(null);await carregar();$('#empMsg').textContent='Empresa excluída.'});
+$('#empForm').addEventListener('submit',async ev=>{ev.preventDefault();
+  const o={id:editId||novoId()};EF.forEach(k=>o[k]=$('#e_'+k).value.trim());o.cnpj=o.cnpj.replace(/\D/g,'');
+  if(!cnpjOk(o.cnpj)){$('#empMsg').textContent='CNPJ inválido.';$('#e_cnpj').focus();return}
+  $('#empMsg').textContent='Salvando…';
+  try{await gravar('empresas',o);$('#empMsg').textContent='Empresa salva.';empAtiva={id:o.id};editId=o.id;$('#empDel').classList.remove('hide');await carregar();ativar(empresas.find(x=>x.id===o.id));
+    if(di){if(di.imp&&String(di.imp.cnpj).replace(/\D/g,'')===o.cnpj)$('#empAviso').classList.add('hide');$('#ufDes').value=o.uf;preencherNum();calcular()}}
+  catch(e){$('#empMsg').textContent='Não foi possível salvar: '+e.message}});
+formEmp(null);
+
+/* ---------- navegação ---------- */
+const PG={emitir:['Fiscal · Importação','Emitir NF-e de importação','Leia a DI ou a DUIMP e a nota de entrada se preenche sozinha.'],notas:['Fiscal · Importação','Notas salvas','Rascunhos gerados por você, com o XML pronto para copiar.'],empresas:['Cadastros','Empresas','Cada empresa tem sua UF, regime, alíquotas, série e certificado.'],regras:['Ajuda','Regras de cálculo','Como o sistema chega a cada valor da nota.']};
+function rota(){const v=PG[location.hash.slice(1)]?location.hash.slice(1):'emitir';
+  for(const s of Object.keys(PG))$('#v-'+s).classList.toggle('hide',s!==v);
+  $('#pgCrumb').textContent=PG[v][0];$('#pgTitle').textContent=PG[v][1];$('#pgSub').textContent=PG[v][2];
+  document.querySelectorAll('nav a').forEach(a=>{if(a.dataset.v===v)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});}
+window.addEventListener('hashchange',rota);rota();
+
+/* ---------- leitura da DI (XML do Siscomex) ---------- */
+// Números sem vírgula com casas implícitas: valores 2, alíquotas 2, quantidade 5, valor unitário 7, pesos 5.
+const imp=(s,dec)=>{if(s==null)return 0;s=String(s).trim();if(!s)return 0;if(/[.,]/.test(s))return pf(s);return parseInt(s,10)/10**dec};
+const kids=(el,tag)=>[...el.children].filter(c=>c.tagName===tag);
+const tx=(el,tag)=>{const n=kids(el,tag)[0]||el.getElementsByTagName(tag)[0];return n?n.textContent.trim():''};
+const dataISO=s=>{s=(s||'').replace(/\D/g,'');return s.length===8?`${s.slice(0,4)}-${s.slice(4,6)}-${s.slice(6)}`:''};
+const dataBR=s=>{const m=String(s||'').match(/(\d{2})\/(\d{2})\/(\d{4})/);return m?`${m[3]}-${m[2]}-${m[1]}`:''};
+function extrasCompl(t){t=t||'';const g=re=>{const m=t.match(re);return m?m[1].trim():''};
+  return {bl:g(/\bBL\.*\s*:\s*(\S+)/i)||g(/CONHECIMENTO[^:]*:\s*(\S+)/i),ref:g(/REF(?:\.|ERENCIA|ERÊNCIA)?\s*(?:IMP|INTERNA|CLIENTE)?\.*\s*:\s*(\S+)/i),taxa:pf(g(/TAXA\s+D[OÓ]LAR\s*:?\s*([\d.,]+)/i))}}
+function lerXML(txt){
+  const doc=new DOMParser().parseFromString(txt,'text/xml');
+  if(doc.getElementsByTagName('parsererror').length)throw new Error('XML inválido.');
+  const d=doc.getElementsByTagName('declaracaoImportacao')[0]||doc.documentElement;
+  const adis=kids(d,'adicao');
+  if(!adis.length)throw new Error('Não encontrei adições neste XML. É o XML da DI do Siscomex?');
+  const pag={};for(const p of kids(d,'pagamento')){const c=tx(p,'codigoReceita').replace(/^0+/,'');pag[c]=(pag[c]||0)+imp(tx(p,'valorReceita'),2)}
+  const comp=extrasCompl(tx(d,'informacaoComplementar'));const a0=adis[0];
+  const emb=kids(d,'embalagem');
+  const out={nDI:tx(d,'numeroDI'),dDI:dataISO(tx(d,'dataRegistro')),dDes:dataISO(tx(d,'dataDesembaraco')),xLoc:tx(d,'urfDespachoNome')||tx(d,'cargaUrfEntradaNome'),
+    via:parseInt(tx(d,'viaTransporteCodigo'),10)||1,interm:tx(d,'caracterizacaoOperacaoCodigoTipo')==='2'?2:tx(d,'caracterizacaoOperacaoCodigoTipo')==='3'?3:1,
+    forn:tx(a0,'fornecedorNome'),fornEnd:[tx(a0,'fornecedorLogradouro'),tx(a0,'fornecedorNumero'),tx(a0,'fornecedorCidade'),tx(a0,'fornecedorEstado')].filter(Boolean).join(', '),
+    paisSis:parseInt(tx(a0,'paisAquisicaoMercadoriaCodigo')||tx(d,'cargaPaisProcedenciaCodigo'),10)||0,paisNome:tx(a0,'paisAquisicaoMercadoriaNome')||tx(d,'cargaPaisProcedenciaNome'),
+    sisc:pag['7811']||0,afrmm:0,bl:comp.bl||(kids(d,'documentoInstrucaoDespacho').find(x=>tx(x,'codigoTipoDocumentoDespacho')==='28')?tx(kids(d,'documentoInstrucaoDespacho').find(x=>tx(x,'codigoTipoDocumentoDespacho')==='28'),'numeroDocumentoDespacho'):''),
+    recinto:tx(d,'armazenamentoRecintoAduaneiroNome'),ref:comp.ref,qVol:emb.reduce((s,e)=>s+imp(tx(e,'quantidadeVolume'),0),0)||'',esp:emb[0]?tx(emb[0],'nomeEmbalagem'):'',pesoB:imp(tx(d,'cargaPesoBruto'),5),pesoL:imp(tx(d,'cargaPesoLiquido'),5),
+    imp:{cnpj:tx(d,'importadorNumero'),nome:tx(d,'importadorNome'),uf:tx(d,'importadorEnderecoUf'),mun:tx(d,'importadorEnderecoMunicipio'),end:[tx(d,'importadorEnderecoLogradouro'),tx(d,'importadorEnderecoNumero')].filter(Boolean).join(', '),bai:tx(d,'importadorEnderecoBairro'),cep:tx(d,'importadorEnderecoCep')},
+    pag:{ii:pag['86']||0,ipi:pag['1038']||0,pis:pag['5602']||0,cof:pag['5629']||0},adicoes:[]};
+  for(const a of adis){
+    const vmle=imp(tx(a,'condicaoVendaValorReais'),2),fr=imp(tx(a,'freteValorReais'),2),sg=imp(tx(a,'seguroValorReais'),2);
+    const va=imp(tx(a,'iiBaseCalculo'),2)||imp(tx(a,'pisCofinsBaseCalculoValor'),2)||(vmle+fr+sg);
+    const ad={n:parseInt(tx(a,'numeroAdicao'),10)||out.adicoes.length+1,ncm:tx(a,'dadosMercadoriaCodigoNcm'),va,frete:fr,seg:sg,
+      pII:imp(tx(a,'iiAliquotaAdValorem'),2),pIPI:imp(tx(a,'ipiAliquotaAdValorem'),2),pPIS:imp(tx(a,'pisPasepAliquotaAdValorem'),2),pCOF:imp(tx(a,'cofinsAliquotaAdValorem'),2),
+      alvo:{ii:imp(tx(a,'iiAliquotaValorDevido'),2),ipi:imp(tx(a,'ipiAliquotaValorDevido'),2),pis:imp(tx(a,'pisPasepAliquotaValorDevido'),2),cof:imp(tx(a,'cofinsAliquotaValorDevido'),2)},itens:[]};
+    for(const m of kids(a,'mercadoria')){const q=imp(tx(m,'quantidade'),5),vu=imp(tx(m,'valorUnitario'),7);
+      ad.itens.push({seq:parseInt(tx(m,'numeroSequencialItem'),10)||ad.itens.length+1,desc:tx(m,'descricaoMercadoria').replace(/\s+/g,' '),q,un:tx(m,'unidadeMedida'),peso:q*vu});}
+    if(!ad.itens.length)ad.itens.push({seq:1,desc:'Mercadoria da adição '+ad.n,q:imp(tx(a,'dadosMercadoriaMedidaEstatisticaQuantidade'),5)||1,un:tx(a,'dadosMercadoriaMedidaEstatisticaUnidade'),peso:1});
+    out.adicoes.push(ad);}
+  return out;
+}
+
+/* ---------- leitura do PDF (extrato da DI do Siscomex) ---------- */
+async function lerPDF(buf){
+  if(!window.pdfjsLib)throw new Error('O leitor de PDF não carregou. Recarregue a página ou use o XML.');
+  const pdf=await pdfjsLib.getDocument({data:buf}).promise;let t='';
+  for(let i=1;i<=pdf.numPages;i++){$('#fileMsg').textContent=`Lendo página ${i} de ${pdf.numPages}…`;const c=await (await pdf.getPage(i)).getTextContent();t+=c.items.map(x=>x.str+(x.hasEOL?'\n':' ')).join('')+'\n';}
+  return lerTextoPDF(t);
+}
+function lerDUIMP(T0){
+  const g=(re,s=T)=>{const m=s.match(re);return m?m[1].trim():''};
+  const T=T0.replace(/Extrato da DUIMP \S+ \/ Vers[ãa]o \d+ \| Data, hora e respons[áa]vel pela gera[çc][ãa]o do PDF:.*?\(hor[áa]rio de Bras[íi]lia\) - [\d.-]+/gi,' ').replace(/\s\d+ \/ \d+\s/g,' ').replace(/\s+/g,' ');
+  const num=g(/Extrato da Duimp\s+(\d{2}BR\d{10}-?\d)/i);
+  const comp=extrasCompl(g(/Informa[çc][õo]es Complementares\s+(.+?)\s+Carga\s/i));
+  const im=T.match(/CNPJ do importador:\s*([\d.\/-]+)\s+Nome do importador:\s*(.+?)\s+Endere[çc]o do importador:\s*(.+?)\s+Informa/i)||(T.match(/CNPJ do importador:\s*Nome do importador:\s*([\d.\/-]+)\s+(.+?)\s+Endere[çc]o do importador:\s*(.+?)\s+Informa/i))||[];
+  const endI=(im[3]||'').match(/^(.*?)\s+-\s+(.+?)\s+-\s+(\d{8})\s+-\s+([A-Z]{2})$/)||[];
+  const pc=T.match(/Pa[íi]s de Proced[êe]ncia:\s*(.+?)\s+Peso Bruto \(kg\):\s*([\d.]+,\d+)\s+Peso L[íi]quido \(kg\):\s*([\d.]+,\d+)/i)||T.match(/Peso Bruto \(kg\):\s*Peso L[íi]quido \(kg\):\s*(.+?)\s+([\d.]+,\d+)\s+([\d.]+,\d+)/i)||[];
+  const reg=T.match(/(\d{2}\/\d{2}\/\d{4}),?\s*(?:\d{2}:\d{2}\s*)?Declara[çc][ãa]o registrada/i);
+  const out={duimp:true,nDI:num.replace(/-/g,''),dDI:reg?dataBR(reg[1]):'',dDes:'',xLoc:g(/Unidade de despacho:\s*\d+\s*-\s*(.+?)\s+Tipo de identifica/i),
+    via:1,interm:1,forn:'',fornEnd:'',paisSis:0,paisNome:'',sisc:0,afrmm:0,bl:comp.bl,ref:comp.ref,qVol:'',esp:'',pesoB:pf(pc[2]),pesoL:pf(pc[3]),taxa:comp.taxa,recinto:g(/Recinto:\s*\d+\s*-\s*(.+?)\s+Identifica[çc][ãa]o da carga/i),
+    imp:{cnpj:(im[1]||'').replace(/\D/g,''),nome:im[2]||'',end:endI[1]||'',mun:endI[2]||'',cep:endI[3]||'',uf:endI[4]||''},pag:{},adicoes:[],pdf:true};
+  const blocos=T.split(/Extrato da Duimp\s+\S+\s*\/\s*Vers[ãa]o\s*\d+\s*:\s*Item\s*(?=\d+)/i).slice(1);
+  for(const b of blocos){
+    const n=parseInt(b,10);
+    if(!out.forn){const f=b.match(/C[óo]digo do Exportador Estrangeiro:\s*\S+\s*-\s*(.+?)\s+Vers[ãa]o:\s*\d+\s+Endere[çc]o:\s*(.+?)\s+Dados da Mercadoria/i)||b.match(/C[óo]digo do Exportador Estrangeiro:\s*Vers[ãa]o:\s*\S+\s*-\s*(.+?)\s+\d+\s+Endere[çc]o:\s*(.+?)\s+Dados da Mercadoria/i);if(f){out.forn=f[1];out.fornEnd=f[2]}
+      const pa=b.match(/Pa[íi]s de aquisi[çc][ãa]o:\s*(?:N[úu]mero de identifica[çc][ãa]o \(TIN\):\s*)?[A-Z]{2}\s+(.+?)\s+-\s+[A-Z]{2}\b/i);if(pa)out.paisNome=pa[1];}
+    const qm=b.match(/Peso l[íi]quido \(kg\):\s*([\d.,]+)\s+Quantidade na unidade comercializada:\s*([\d.,]+)/i)||b.match(/Peso l[íi]quido \(kg\):\s*Quantidade na unidade comercializada:\s*([\d.,]+)\s+([\d.,]+)/i)||[];
+    const vm=b.match(/Moeda negociada:\s*(.+?)\s+Valor unit[áa]rio na condi[çc][ãa]o de venda:\s*([\d.,]+)\s+Valor total na condi[çc][ãa]o de venda:\s*([\d.,]+)/i)||b.match(/Moeda negociada:\s*Valor unit[áa]rio na condi[çc][ãa]o de venda:\s*(.+?)\s+([\d.,]+)\s+Valor total na condi[çc][ãa]o de venda:\s*([\d.,]+)/i)||[];
+    const desc=g(/Descri[çc][ãa]o complementar da mercadoria:\s*(.+?)\s+(?:N[úu]mero do Lote|Tributos|Crit[ée]rio)/i,b)||g(/Detalhamento do Produto:\s*(.+?)\s+Descri/i,b)||('Item '+n);
+    const temIPI=/Tributo\s+Regime de Tributa[çc][ãa]o\s+Fundamento\s+IPI\b/i.test(b);
+    const vmle=r2(pf(vm[3])*out.taxa);
+    out.adicoes.push({n,ncm:g(/NCM:\s*(\d{4}\.?\d{2}\.?\d{2})/i,b).replace(/\D/g,''),va:vmle,frete:0,seg:0,pII:0,pIPI:0,pPIS:2.1,pCOF:9.65,semIPI:!temIPI,alvo:{},
+      itens:[{seq:1,desc,q:pf(qm[2]),un:'UN',peso:1,vmle,pesoKg:pf(qm[1])}]});
+  }
+  if(!out.adicoes.length)throw new Error('Não consegui identificar os itens desta DUIMP.');
+  return out;
+}
+function lerTextoPDF(t){
+  const T0=t.replace(/\s+/g,' ');
+  if(/Extrato da Duimp/i.test(T0))return lerDUIMP(T0);
+  const g=(re,s=T0)=>{const m=s.match(re);return m?m[1].trim():''};
+  if(!/EXTRATO DA DECLARA/i.test(T0)||!/Adi[çc][ãa]o:/i.test(T0))throw new Error('Este PDF não parece um extrato de DI do Siscomex. Use o XML da DI ou me envie esse modelo para eu ajustar a leitura.');
+  const T=T0.replace(/Declara[çc][ãa]o:\s*[\d\/.-]+\s+Data do Registro:\s*\d{2}\/\d{2}\/\d{4}\s+\d+/g,' ');
+  const comp=extrasCompl(g(/Dados Complementares\s+(.+?)(?=Adi[çc][ãa]o:)/i,T));
+  const taxa=comp.taxa;
+  const freteMoe=pf(g(/Frete:\s*.*?([\d.]+,\d{2})\s+Seguro:/i)),segMoe=pf(g(/Seguro:\s*\D*?([\d.]+,\d{2})\s+VMLE/i));
+  const pesos=T.match(/Peso Bruto:\s*([\d.,]+)\s*Kg\s+Peso L[íi]quido:\s*([\d.,]+)/i)||[];
+  const emb=T.match(/Embalagem:\s*(.+?)\s+Quantidade:\s*(\d+)/i)||[];
+  const impM=T.match(/Importador\s+CNPJ:\s*([\d.\/-]+)\s+(.+?)\s+Adquirente/i)||[];
+  const out={nDI:g(/Declara[çc][ãa]o:\s*([\d\/.-]+)/).replace(/\D/g,''),dDI:dataBR(g(/Data do Registro:\s*(\d{2}\/\d{2}\/\d{4})/)),dDes:'',xLoc:g(/RFB\s+(.+?)\s+EXTRATO/i),
+    via:1,interm:1,forn:'',fornEnd:'',paisSis:0,paisNome:'',sisc:0,afrmm:0,bl:comp.bl,ref:comp.ref,qVol:emb[2]||'',esp:emb[1]||'',recinto:g(/Recinto Aduaneiro:\s*(.+?)\s+Armaz/i),pesoB:pf(pesos[1]),pesoL:pf(pesos[2]),
+    imp:{cnpj:(impM[1]||'').replace(/\D/g,''),nome:impM[2]||''},pag:{},adicoes:[],pdf:true,semTaxa:!taxa&&freteMoe>0};
+  out.dDes=out.dDI;
+  const blocos=T.split(/Adi[çc][ãa]o:\s*[\d\/.-]+\s*\/\s*(?=\d{3}\b)/i).slice(1);
+  const pesoAd=blocos.map(b=>pf(g(/Peso L[íi]quido da Adi[çc][ãa]o:\s*([\d.,]+)/i,b)));const pesoTot=pesoAd.reduce((s,x)=>s+x,0)||1;
+  blocos.forEach((b,i)=>{
+    const n=parseInt(b.slice(0,3),10)||i+1;
+    if(!out.forn){const m=b.match(/Nome:\s*(.+?)\s+Pa[íi]s de Origem:\s*(.+?)\s+Classifica/i);if(m){out.forn=m[1];out.paisNome=m[2]}}
+    const moeda=g(/VCMV:\s*[\d.,]+\s+(.+?)\s+Peso L/i,b);
+    const itens=[];const re=/Qtde:\s*([\d.,]+)\s+(.+?)\s+VUCV:\s*([\d.,]+)\s+(.*?)(?=\s+Qtde:|\s+Imposto de Importa)/gi;let m;
+    while((m=re.exec(b))){let desc=m[4].trim();if(moeda&&desc.startsWith(moeda))desc=desc.slice(moeda.length).trim();else desc=desc.replace(/^[A-ZÀ-Ú ]*?(D[OÓ]LAR[A-Z ]*?|EURO|YUAN[A-Z ]*?)\s+(?=\S)/,'');
+      itens.push({seq:itens.length+1,desc,q:pf(m[1]),un:m[2],peso:pf(m[1])*pf(m[3])});}
+    const II=b.match(/\(TEC\):\s*([\d.,]+)%.*?Valor a Recolher:\s*R\$\s*([\d.,]+)/i)||[],IPI=b.match(/\(TIPI\)\s*([\d.,]+)%.*?Valor a Recolher:\s*R\$\s*([\d.,]+)/i)||[];
+    const PIS=b.match(/Pis\/Pasep\s+Al[íi]quota AdValorem:\s*([\d.,]+)%\s+Valor Devido:\s*R\$\s*([\d.,]+)/i)||[],COF=b.match(/Cofins\s+Al[íi]quota AdValorem:\s*([\d.,]+)%\s+Valor Devido:\s*R\$\s*([\d.,]+)/i)||[];
+    const va=pf(g(/Base de C[áa]lculo:\s*R\$\s*([\d.,]+)/i,b));
+    const share=pesoAd[i]/pesoTot,frete=r2(freteMoe*taxa*share),seg=r2(segMoe*taxa*share);
+    out.adicoes.push({n,ncm:g(/NCM\s+(\d{4}\.?\d{2}\.?\d{2})/i,b).replace(/\D/g,''),va,frete,seg,pII:pf(II[1]),pIPI:pf(IPI[1]),pPIS:pf(PIS[1]),pCOF:pf(COF[1]),
+      alvo:{ii:pf(II[2]),ipi:pf(IPI[2]),pis:pf(PIS[2]),cof:pf(COF[2])},itens:itens.length?itens:[{seq:1,desc:'Mercadoria da adição '+n,q:1,un:'UN',peso:1}]});
+  });
+  if(!out.adicoes.length)throw new Error('Não consegui identificar as adições neste PDF. Use o XML da DI.');
+  return out;
+}
+
+/* ---------- DI de exemplo (fictícia) ---------- */
+const EXEMPLO=`<?xml version="1.0" encoding="UTF-8"?><ListaDeclaracoes><declaracaoImportacao><numeroDI>2612345678</numeroDI><dataRegistro>20261201</dataRegistro><dataDesembaraco>20261203</dataDesembaraco><urfDespachoNome>PORTO DE SANTOS</urfDespachoNome><viaTransporteCodigo>01</viaTransporteCodigo><cargaPesoBruto>000000045000000</cargaPesoBruto><cargaPesoLiquido>000000040000000</cargaPesoLiquido><embalagem><nomeEmbalagem>CAIXA DE PAPELAO</nomeEmbalagem><quantidadeVolume>00030</quantidadeVolume></embalagem><informacaoComplementar>BL: EXEMPLO123 REF IMP: EX-001</informacaoComplementar>
+<adicao><numeroAdicao>001</numeroAdicao><fornecedorNome>SHENZHEN EXAMPLE TRADING CO LTD</fornecedorNome><fornecedorCidade>SHENZHEN</fornecedorCidade><fornecedorEstado>CHINA</fornecedorEstado><paisAquisicaoMercadoriaCodigo>160</paisAquisicaoMercadoriaCodigo><paisAquisicaoMercadoriaNome>CHINA, REPUBLICA POPULAR</paisAquisicaoMercadoriaNome><dadosMercadoriaCodigoNcm>85176259</dadosMercadoriaCodigoNcm><condicaoVendaValorReais>000000004800000</condicaoVendaValorReais><freteValorReais>000000000350000</freteValorReais><seguroValorReais>000000000024000</seguroValorReais><iiBaseCalculo>000000005174000</iiBaseCalculo><iiAliquotaAdValorem>01600</iiAliquotaAdValorem><ipiAliquotaAdValorem>01500</ipiAliquotaAdValorem><pisPasepAliquotaAdValorem>00210</pisPasepAliquotaAdValorem><cofinsAliquotaAdValorem>00965</cofinsAliquotaAdValorem>
+<mercadoria><numeroSequencialItem>01</numeroSequencialItem><descricaoMercadoria>ROTEADOR SEM FIO DUAL BAND MODELO AX1800</descricaoMercadoria><quantidade>00000020000000</quantidade><unidadeMedida>UNIDADE</unidadeMedida><valorUnitario>00000000001600000000</valorUnitario></mercadoria>
+<mercadoria><numeroSequencialItem>02</numeroSequencialItem><descricaoMercadoria>REPETIDOR DE SINAL WI-FI MODELO R300</descricaoMercadoria><quantidade>00000040000000</quantidade><unidadeMedida>UNIDADE</unidadeMedida><valorUnitario>00000000000400000000</valorUnitario></mercadoria></adicao>
+<adicao><numeroAdicao>002</numeroAdicao><fornecedorNome>SHENZHEN EXAMPLE TRADING CO LTD</fornecedorNome><dadosMercadoriaCodigoNcm>85444200</dadosMercadoriaCodigoNcm><condicaoVendaValorReais>000000001200000</condicaoVendaValorReais><freteValorReais>000000000087500</freteValorReais><seguroValorReais>000000000006000</seguroValorReais><iiBaseCalculo>000000001293500</iiBaseCalculo><iiAliquotaAdValorem>01600</iiAliquotaAdValorem><ipiAliquotaAdValorem>00975</ipiAliquotaAdValorem><pisPasepAliquotaAdValorem>00210</pisPasepAliquotaAdValorem><cofinsAliquotaAdValorem>00965</cofinsAliquotaAdValorem>
+<mercadoria><numeroSequencialItem>01</numeroSequencialItem><descricaoMercadoria>CABO DE REDE CAT6 COM CONECTORES 2M</descricaoMercadoria><quantidade>00001000000000</quantidade><unidadeMedida>UNIDADE</unidadeMedida><valorUnitario>00000000000012000000</valorUnitario></mercadoria></adicao>
+<pagamento><codigoReceita>7811</codigoReceita><valorReceita>000000000015423</valorReceita></pagamento></declaracaoImportacao></ListaDeclaracoes>`;
+
+/* ---------- montar itens ---------- */
+let itens=[],alvos={};
+const ratear=(tot,pesos)=>{const s=pesos.reduce((a,b)=>a+b,0)||1;let acc=0;return pesos.map((p,k)=>{const v=k===pesos.length-1?r2(tot-acc):r2(tot*p/s);acc+=v;return v})};
+function aplicarDI(d){
+  di=d;itens=[];alvos={};
+  for(const ad of d.adicoes){
+    const pesos=ad.itens.map(i=>i.peso||0),fr=ratear(ad.frete,pesos),sg=ratear(ad.seg,pesos),vp=ratear(r2(ad.va-ad.frete-ad.seg),pesos);
+    alvos[ad.n]=ad.alvo||{};
+    ad.itens.forEach((it,k)=>{const o={pII:ad.pII,pIPI:ad.pIPI,pPIS:ad.pPIS||2.1,pCOF:ad.pCOF||null};
+      itens.push({adi:ad.n,seq:it.seq,desc:semAcento(it.desc).toUpperCase(),ncm:ad.ncm,q:it.q,un:un(it.un),vProd:vp[k],frete:fr[k],seg:sg[k],vmle:it.vmle||0,pesoKg:it.pesoKg||0,semIPI:!!ad.semIPI,...o,o});});}
+  $('#duimpBox').classList.toggle('hide',!d.duimp);
+  if(d.duimp){$('#dTaxa').value=d.taxa||'';$('#dFrete').value='0';$('#dSeg').value='0';$('#dAcr').value='0';renderNcm();redistribuir();}
+  for(const k of ['nDI','dDI','dDes','xLoc','forn','fornEnd','paisNome','bl','ref','qVol','esp'])$('#'+k).value=d[k]??'';
+  $('#pesoB').value=d.pesoB?d.pesoB.toFixed(3):'';$('#pesoL').value=d.pesoL?d.pesoL.toFixed(3):'';
+  const PN=[['CHINA','1600'],['TAIWAN','1619'],['HONG KONG','3514'],['ESTADOS UNIDOS','2496'],['ALEMANHA','0230'],['JAPAO','3999'],['COREIA','1902'],['INDIA','3611'],['VIETNA','8583'],['MEXICO','4936'],['ESPANHA','2453'],['FRANCA','2755'],['REINO UNIDO','6289'],['ITALIA','3867'],['PARAGUAI','5860'],['URUGUAI','8451'],['ARGENTINA','0639'],['TAILANDIA','7676'],['MALASIA','4553'],['INDONESIA','3654'],['TURQUIA','8273']];
+  const pn=PN.find(([n])=>semAcento(d.paisNome||'').toUpperCase().includes(n));
+  $('#pais').value=PAIS[d.paisSis]||(pn?pn[1]:'')||(d.paisSis?String(d.paisSis*10).padStart(4,'0'):'');
+  $('#via').value=d.via>=1&&d.via<=13?d.via:1;$('#interm').value=d.interm||1;$('#sisc').value=f2(d.sisc);$('#afrmm').value=f2(d.afrmm);
+  // empresa: escolhe pela CNPJ do importador
+  const cn=(d.imp&&d.imp.cnpj||'').replace(/\D/g,'');const achou=cn&&empresas.find(e=>e.cnpj===cn);
+  if(achou&&achou!==empAtiva)ativar(achou);
+  const av=$('#empAviso');av.classList.add('hide');
+  if(cn&&!achou){av.innerHTML=`O importador desta DI é <b>${esc(d.imp.nome)}</b> (${esc(fmtCnpj(cn))}), que não está nas suas empresas. <button type="button" class="ghost" id="cadImp">Cadastrar com os dados da DI</button>`;av.classList.remove('hide');
+    $('#cadImp').addEventListener('click',()=>{formEmp(null,{nome:d.imp.nome,cnpj:fmtCnpj(cn),uf:d.imp.uf,mun:d.imp.mun,end:d.imp.end,bai:d.imp.bai,cep:d.imp.cep});location.hash='empresas';});}
+  $('#ufDes').value=empAtiva?empAtiva.uf:'SP';
+  for(const k of ['t_nome','t_doc','t_ie','t_end','t_mun','marca'])$('#'+k).value='';$('#t_uf').value='';sugerirTransp(d);
+  preencherNum();$('#work').classList.remove('hide');calcular();
+}
+function preencherNum(){if(!empAtiva){if($('#pICMS').value==='')$('#pICMS').value=18;return}$('#pICMS').value=empAtiva.icms;$('#serie').value=empAtiva.serie||1;$('#nNF').value=empAtiva.num||1;}
+
+function renderNcm(){const m={};itens.forEach(i=>{(m[i.ncm]=m[i.ncm]||[]).push(i)});
+  $('#ncmTab tbody').innerHTML=Object.entries(m).map(([n,L])=>`<tr data-ncm="${esc(n)}"><td>${esc(n)}</td><td class="n">${L.length}</td>${['pII','pIPI','pPIS','pCOF'].map(f=>`<td class="n"><input class="num" data-f="${f}" value="${L[0][f]??''}" inputmode="decimal" style="width:70px"${f==='pIPI'&&L.every(i=>i.semIPI)?' title="Sem IPI na DUIMP"':''}></td>`).join('')}</tr>`).join('');}
+$('#ncmTab').addEventListener('change',ev=>{const f=ev.target.dataset.f,n=ev.target.closest('tr').dataset.ncm;if(!f)return;const v=pf(ev.target.value);itens.forEach(i=>{if(i.ncm===n){i[f]=v;i.o[f]=v}});calcular();});
+function redistribuir(){const tx=pf($('#dTaxa').value),fr=pf($('#dFrete').value),sg=pf($('#dSeg').value),ac=pf($('#dAcr').value);
+  if(di&&di.duimp&&tx&&tx!==di.taxa){itens.forEach(i=>{const u=di.adicoes.find(a=>a.n===i.adi);i.vmle=r2(u.itens[0].vmle/di.taxa*tx)});di.taxa=tx;}
+  const vv=itens.map(i=>i.vmle),pp=itens.map(i=>i.pesoKg||0),F=ratear(fr,pp.some(x=>x)?pp:vv),S=ratear(sg,vv),A=ratear(ac,vv);
+  itens.forEach((i,k)=>{i.vProd=r2(i.vmle+A[k]);i.frete=F[k];i.seg=S[k]});calcular();}
+['dTaxa','dFrete','dSeg','dAcr'].forEach(id=>$('#'+id).addEventListener('change',()=>di&&di.duimp&&redistribuir()));
+
+/* ---------- cálculo ---------- */
+let R=null;
+function calcular(){
+  const e=empAtiva||{uf:'SP',reg:'3',ipi:'1',icms:18,fcp:0,red:0,cof:9.65,nome:'(cadastre uma empresa)',cnpj:''};
+  const pICMS=$('#pICMS').value===''?pf(e.icms):pf($('#pICMS').value),pFCP=pf(e.fcp),red=pf(e.red)/100,aliqTot=(pICMS+pFCP)/100;
+  const sisc=pf($('#sisc').value),afrmm=pf($('#afrmm').value),outras=pf($('#outras').value),ibsOn=$('#ibsOn').value==='1',icmsTot=$('#icmsTot').value==='1';
+  const L=itens.map(it=>({...it,pCOF:it.pCOF==null?pf(e.cof):it.pCOF,va:r2(it.vProd+it.frete+it.seg)}));
+  const vaTot=L.reduce((s,i)=>s+i.va,0)||1,pesosVA=L.map(i=>i.va);
+  const rs=ratear(sisc,pesosVA),ra=ratear(afrmm,pesosVA),ro=ratear(outras,pesosVA);
+  // tributos federais por adição, fechando com a DI quando as alíquotas não foram alteradas
+  const grupos={};L.forEach(i=>(grupos[i.adi]=grupos[i.adi]||[]).push(i));
+  const passo=(G,campo,pc,base)=>{G.forEach(i=>i[campo]=r2(base(i)*i[pc]/100));const alvo=(alvos[G[0].adi]||{})[campo];
+    if(alvo>0&&G.every(i=>i[pc]===(i.o[pc]??i[pc]))){const outros=G.slice(0,-1).reduce((s,i)=>s+i[campo],0);G[G.length-1][campo]=r2(alvo-outros);}};
+  for(const G of Object.values(grupos)){passo(G,'ii','pII',i=>i.va);passo(G,'ipi','pIPI',i=>i.va+i.ii);passo(G,'pis','pPIS',i=>i.va);passo(G,'cof','pCOF',i=>i.va);}
+  const T={vProd:0,frete:0,seg:0,va:0,ii:0,ipi:0,pis:0,cof:0,bc:0,icms:0,fcp:0,desp:0,cbs:0,ibs:0,bcIBS:0,outro:0,nf:0};
+  R=L.map((it,k)=>{
+    const desp=r2(rs[k]+ra[k]+ro[k]);
+    const bc=r2((it.va+it.ii+it.ipi+it.pis+it.cof+desp)/(1-aliqTot)*(1-red)),icms=r2(bc*pICMS/100),fcp=r2(bc*pFCP/100);
+    const bcIBS=r2(it.va+it.ii+rs[k]+ra[k]+it.pis+it.cof),cbs=ibsOn?r2(bcIBS*0.009):0,ibs=ibsOn?r2(bcIBS*0.001):0;
+    const outro=r2(it.pis+it.cof+desp);
+    const o={...it,sisc:rs[k],afrmm:ra[k],outras:ro[k],desp,bc,icms,fcp,bcIBS,cbs,ibs,outro,vUn:it.q?it.vProd/it.q:it.vProd,
+      cProd:di&&di.duimp?`${String($('#nDI').value).replace(/[^0-9A-Z]/gi,'')}${String(it.adi).padStart(4,'0')}`:`${String($('#nDI').value).replace(/\D/g,'')}${String(it.adi).padStart(3,'0')}${String(it.seq).padStart(3,'0')}`};
+    for(const f of ['vProd','frete','seg','va','ii','ipi','pis','cof','bc','icms','fcp','desp','cbs','ibs','bcIBS','outro'])T[f]+=o[f];return o;});
+  for(const k in T)T[k]=r2(T[k]);
+  T.nf=r2(T.vProd+T.frete+T.seg+T.ii+T.ipi+T.outro+(icmsTot?T.icms+T.fcp:0));
+  R.T=T;R.e=e;R.cfg={pICMS,pFCP,red,sisc,afrmm,outras,ibsOn,icmsTot};
+  const credIPI=e.ipi==='1'?T.ipi:0,credPC=e.reg==='3'?T.pis+T.cof:0,credICMS=e.reg==='1'?0:T.icms+T.fcp;
+  const custo=r2(T.va+T.ii+T.ipi+T.pis+T.cof+T.desp+T.icms+T.fcp-credIPI-credPC-credICMS);
+  renderItens();
+  const fed=r2(T.ii+T.ipi+T.pis+T.cof);
+  $('#k_va').textContent=brl(T.va);$('#k_va2').textContent=`${R.length} itens · frete ${brl(T.frete)}`;
+  $('#k_fed').textContent=brl(fed);$('#k_icms').textContent=brl(T.icms+T.fcp);$('#k_icms2').textContent=`${pICMS}% sobre ${brl(T.bc)}`;
+  $('#k_nf').textContent=brl(T.nf);$('#k_nf2').textContent=`NF-e ${$('#serie').value||'–'}/${$('#nNF').value||'–'} · CFOP ${$('#cfop').value}`;
+  $('#tNF').textContent=brl(T.nf);
+  $('#tCusto').textContent=`Custo da mercadoria, descontados os créditos do regime: ${brl(custo)}`;
+  const Ls=[['Produtos',T.vProd],['Frete internacional',T.frete],['Seguro',T.seg],['II',T.ii],['IPI',T.ipi],['PIS-Importação',T.pis],['COFINS-Importação',T.cof],['Siscomex + AFRMM + outras',T.desp],null,[`BC ICMS (${pICMS}%${pFCP?' + FCP '+pFCP+'%':''})`,T.bc],['ICMS',T.icms]];
+  if(T.fcp)Ls.push(['FCP',T.fcp]);if(ibsOn){Ls.push(null,['CBS 0,9%',T.cbs],['IBS 0,1%',T.ibs])}
+  $('#tList').innerHTML=Ls.map(x=>x?`<dt>${esc(x[0])}</dt><dd>${brl(x[1])}</dd>`:'<div class="sep"></div>').join('');
+  // conferência com a DI
+  const somaAlvo=c=>r2(Object.values(alvos).reduce((s,a)=>s+(a[c]||0),0));
+  const chk=[['II','ii'],['IPI','ipi'],['PIS','pis'],['COFINS','cof']].map(([n,c])=>[n,T[c],somaAlvo(c),di&&di.pag?di.pag[c]:0]).filter(x=>x[2]||x[3]);
+  let msg=chk.length?'Conferência com a DI: '+chk.map(([n,c,a,p])=>{const ref=a||p,d=r2(c-ref);let s=`${n} <span class="${Math.abs(d)<0.01?'chk':'bad'}">${Math.abs(d)<0.01?'confere':'diferença '+esc(brl(d))}</span>`;
+    if(p&&a&&Math.abs(p-a)>=0.01)s+=` <span class="muted">(pago na DI ${esc(brl(p))}: arredondamento do Siscomex)</span>`;return s}).join(' · '):'';
+  if(di&&di.pdf)msg+=(msg?' · ':'')+'Lido do PDF: o extrato não traz a taxa Siscomex, informe-a acima.'+(di.semTaxa?' Não achei a taxa do dólar no PDF, então o frete ficou zerado: ajuste-o nos itens ou use o XML.':'');
+  if(di&&di.duimp){const falta=itens.some(i=>!i.pII)||!pf($('#dFrete').value)||!sisc;if(falta)msg='DUIMP lida do PDF: <span class="bad">informe frete, Siscomex e as alíquotas de II e IPI de cada NCM</span> no quadro acima.'+(itens.some(i=>i.semIPI)?' Itens sem IPI na DUIMP ficam com IPI 0%.':'')}
+  if(!empAtiva)msg+=' <span class="bad">Sem empresa cadastrada: usando SP, Lucro Real e ICMS 18% só para simulação.</span>';
+  $('#diCheck').innerHTML=msg;
+  renderDanfe();
+}
+function renderItens(){
+  $('#itens tbody').innerHTML=R.map((r,k)=>`<tr data-k="${k}"><td>${esc(r.cProd)}</td><td><input data-f="desc" value="${esc(r.desc)}" style="min-width:220px"></td><td><input data-f="ncm" value="${esc(r.ncm)}" style="width:100px" inputmode="numeric"></td><td class="n">${r.q.toLocaleString('pt-BR')}</td><td>${esc(r.un)}</td><td class="n"><input class="num" data-f="vProd" value="${f2(r.vProd)}" inputmode="decimal" style="width:100px"></td><td class="n"><input class="num" data-f="frete" value="${f2(r.frete)}" inputmode="decimal" style="width:90px"></td><td class="n">${n2(r.va)}</td>${['pII','pIPI','pPIS','pCOF'].map(f=>`<td class="n"><input class="num" data-f="${f}" value="${r[f]}" inputmode="decimal" style="width:62px"></td>`).join('')}<td class="n">${n2(r.ii)}</td><td class="n">${n2(r.ipi)}</td><td class="n">${n2(r.pis+r.cof)}</td><td class="n">${n2(r.bc)}</td><td class="n">${n2(r.icms)}</td></tr>`).join('');
+}
+$('#itens').addEventListener('change',ev=>{const f=ev.target.dataset.f,k=+ev.target.closest('tr').dataset.k;if(!f)return;
+  itens[k][f]=['desc','ncm'].includes(f)?ev.target.value.trim():pf(ev.target.value);calcular();});
+['pICMS','sisc','afrmm','outras','icmsTot','ibsOn','ufDes','via','serie','nNF','natOp','cfop','nDI','dDI','dDes','xLoc','forn','fornEnd','pais','paisNome','interm','bl','ref','qVol','esp','pesoB','pesoL','modFrete','marca','t_doc','t_ie','t_end','t_mun','t_uf'].forEach(id=>$('#'+id).addEventListener('change',()=>di&&calcular()));
+
+/* ---------- transportadora ---------- */
+const docT=()=>$('#t_doc').value.replace(/\D/g,'');
+function transporta(){const n=semAcento($('#t_nome').value).trim(),d=docT();if(!n&&!d)return '';
+  return `<transporta>${d.length===11?x('CPF',d):x('CNPJ',d)}${x('xNome',n.slice(0,60))}${x('IE',$('#t_ie').value.replace(/\D/g,'')||'')}${x('xEnder',semAcento($('#t_end').value).slice(0,60))}${x('xMun',semAcento($('#t_mun').value).slice(0,60))}${x('UF',$('#t_uf').value)}</transporta>`;}
+function renderTransp(){$('#transpDL').innerHTML=transps.map(t=>`<option value="${esc(t.nome)}">${esc(fmtCnpj(t.doc)||t.doc)}</option>`).join('');}
+function preencherTransp(t){if(!t)return;$('#t_nome').value=t.nome;$('#t_doc').value=fmtCnpj(t.doc)||t.doc;$('#t_ie').value=t.ie||'';$('#t_end').value=t.end||'';$('#t_mun').value=t.mun||'';$('#t_uf').value=t.uf||'';}
+$('#t_nome').addEventListener('change',()=>{const t=transps.find(z=>z.nome.toUpperCase()===$('#t_nome').value.trim().toUpperCase());if(t)preencherTransp(t);di&&calcular();});
+async function salvarTransp(){const nome=$('#t_nome').value.trim();if(!nome)return;const d=docT();
+  const ex=transps.find(z=>(d&&z.doc===d)||z.nome.toUpperCase()===nome.toUpperCase());
+  const o={id:ex?ex.id:novoId(),nome,doc:d,ie:$('#t_ie').value.trim(),end:$('#t_end').value.trim(),mun:$('#t_mun').value.trim(),uf:$('#t_uf').value};
+  if(ex&&JSON.stringify({...ex})===JSON.stringify(o))return;await gravar('transportadoras',o);}
+function sugerirTransp(d){$('#t_hint').textContent='';if($('#t_nome').value.trim())return;
+  const rec=semAcento(d.recinto||'').toUpperCase();
+  const chave=rec.replace(/^(CLIA|EADI|PORTO SECO|TECON)\W*/,'').split(/\s+/).filter(w=>w.length>3)[0]||'';
+  const t=chave&&transps.find(z=>semAcento(z.nome).toUpperCase().includes(chave));
+  if(t){preencherTransp(t);$('#t_hint').textContent='Transportadora sugerida pelo recinto da declaração: '+d.recinto+'.';}
+  else if(d.recinto)$('#t_hint').textContent='Recinto aduaneiro na declaração: '+d.recinto+'. Se for ele quem transporta, preencha os dados acima.';}
+
+/* ---------- XML NF-e 4.00 ---------- */
+function chave(e,serie,nNF,cNF){const d=new Date(),aamm=String(d.getFullYear()).slice(2)+String(d.getMonth()+1).padStart(2,'0');
+  const b=String(UF[e.uf]?.[0]||35)+aamm+String(e.cnpj||'').padStart(14,'0')+'55'+String(serie).padStart(3,'0')+String(nNF).padStart(9,'0')+'1'+cNF;
+  let s=0,p=2;for(let i=b.length-1;i>=0;i--){s+=+b[i]*p;p=p===9?2:p+1}const r=s%11;return b+(r<2?0:11-r);}
+const x=(t,v)=>v===''||v==null?'':`<${t}>${esc(v)}</${t}>`;
+function hoje(){const d=new Date(),p=n=>String(n).padStart(2,'0');return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}-03:00`}
+const dBR=s=>String(s||'').split('-').reverse().join('/');
+function infCpl(){const e=R.e,T=R.T,c=R.cfg;const v=id=>$('#'+id).value;const p=[];
+  if(e.reg==='1')p.push('Documento emitido por ME ou EPP optante pelo Simples Nacional. Nao gera direito a credito fiscal de IPI.');
+  p.push(`Conforme DI Nr. ${v('nDI')} registrada em ${dBR(v('dDI'))}${v('dDes')?', desembaracada em '+dBR(v('dDes')):''}, em ${v('xLoc')}.`);
+  p.push(`Valores na NF-e de entrada: II R$ ${n2(T.ii)}; IPI R$ ${n2(T.ipi)}; PIS R$ ${n2(T.pis)}; COFINS R$ ${n2(T.cof)}; taxa Siscomex R$ ${n2(c.sisc)}${c.afrmm?'; AFRMM R$ '+n2(c.afrmm):''}.`);
+  if(v('bl'))p.push('Conhecimento de embarque: '+v('bl')+'.');if(v('ref'))p.push('Ref.: '+v('ref')+'.');
+  return semAcento(p.join(' '));}
+function gerarXML(){
+  const e=R.e,T=R.T,c=R.cfg,serie=$('#serie').value||1,nNF=$('#nNF').value||1,cNF=String(Math.floor(Math.random()*1e8)).padStart(8,'0');
+  const ch=chave(e,serie,nNF,cNF),simples=e.reg==='1',cstPC=e.reg==='3'?'50':'70',cstIPI=e.ipi==='1'?'00':'49',cfop=$('#cfop').value,forn=semAcento($('#forn').value||'EXPORTADOR NO EXTERIOR').slice(0,60);
+  const dets=R.map((r,k)=>`<det nItem="${k+1}"><prod>${x('cProd',r.cProd)}<cEAN>SEM GTIN</cEAN>${x('xProd',r.desc.slice(0,120))}${x('NCM',r.ncm)}${x('CFOP',cfop)}${x('uCom',r.un)}${x('qCom',r.q.toFixed(4))}${x('vUnCom',r.vUn.toFixed(10))}${x('vProd',f2(r.vProd))}<cEANTrib>SEM GTIN</cEANTrib>${x('uTrib',r.un)}${x('qTrib',r.q.toFixed(4))}${x('vUnTrib',r.vUn.toFixed(10))}${r.frete?x('vFrete',f2(r.frete)):''}${r.seg?x('vSeg',f2(r.seg)):''}${r.outro?x('vOutro',f2(r.outro)):''}<indTot>1</indTot>`+
+    `<DI>${x('nDI',$('#nDI').value)}${x('dDI',$('#dDI').value)}${x('xLocDesemb',semAcento($('#xLoc').value).slice(0,60))}${x('UFDesemb',$('#ufDes').value)}${x('dDesemb',$('#dDes').value)}${x('tpViaTransp',$('#via').value)}${$('#via').value==='1'?x('vAFRMM',f2(r.afrmm)):''}${x('tpIntermedio',$('#interm').value)}${x('cExportador',forn)}<adi>${di&&di.duimp?'':x('nAdicao',r.adi)}${x('nSeqAdic',di&&di.duimp?r.adi:r.seq)}${x('cFabricante',forn)}</adi></DI></prod>`+
+    `<imposto>${simples?`<ICMS><ICMSSN900><orig>1</orig><CSOSN>900</CSOSN><modBC>3</modBC>${x('vBC',f2(r.bc))}${x('pICMS',c.pICMS.toFixed(2))}${x('vICMS',f2(r.icms))}</ICMSSN900></ICMS>`:
+      c.red>0?`<ICMS><ICMS20><orig>1</orig><CST>20</CST><modBC>3</modBC>${x('pRedBC',(c.red*100).toFixed(2))}${x('vBC',f2(r.bc))}${x('pICMS',c.pICMS.toFixed(2))}${x('vICMS',f2(r.icms))}${r.fcp?x('vBCFCP',f2(r.bc))+x('pFCP',c.pFCP.toFixed(2))+x('vFCP',f2(r.fcp)):''}</ICMS20></ICMS>`:
+      `<ICMS><ICMS00><orig>1</orig><CST>00</CST><modBC>3</modBC>${x('vBC',f2(r.bc))}${x('pICMS',c.pICMS.toFixed(2))}${x('vICMS',f2(r.icms))}${r.fcp?x('pFCP',c.pFCP.toFixed(2))+x('vFCP',f2(r.fcp)):''}</ICMS00></ICMS>`}`+
+    `<IPI><cEnq>999</cEnq><IPITrib>${x('CST',cstIPI)}${x('vBC',f2(r.va+r.ii))}${x('pIPI',r.pIPI.toFixed(2))}${x('vIPI',f2(r.ipi))}</IPITrib></IPI>`+
+    `<II>${x('vBC',f2(r.va))}${x('vDespAdu',f2(r.desp))}${x('vII',f2(r.ii))}<vIOF>0.00</vIOF></II>`+
+    `<PIS><PISOutr>${x('CST',cstPC)}${x('vBC',f2(r.va))}${x('pPIS',r.pPIS.toFixed(4))}${x('vPIS',f2(r.pis))}</PISOutr></PIS>`+
+    `<COFINS><COFINSOutr>${x('CST',cstPC)}${x('vBC',f2(r.va))}${x('pCOFINS',r.pCOF.toFixed(4))}${x('vCOFINS',f2(r.cof))}</COFINSOutr></COFINS>`+
+    (c.ibsOn?`<IBSCBS><CST>000</CST><cClassTrib>000001</cClassTrib><gIBSCBS>${x('vBC',f2(r.bcIBS))}<gIBSUF><pIBSUF>0.1000</pIBSUF>${x('vIBSUF',f2(r.ibs))}</gIBSUF><gIBSMun><pIBSMun>0.0000</pIBSMun><vIBSMun>0.00</vIBSMun></gIBSMun>${x('vIBS',f2(r.ibs))}<gCBS><pCBS>0.9000</pCBS>${x('vCBS',f2(r.cbs))}</gCBS></gIBSCBS></IBSCBS>`:'')+`</imposto></det>`).join('');
+  const qVol=$('#qVol').value,esp=semAcento($('#esp').value),pB=pf($('#pesoB').value),pL=pf($('#pesoL').value);
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<NFe xmlns="http://www.portalfiscal.inf.br/nfe"><infNFe versao="4.00" Id="NFe${ch}"><ide>${x('cUF',UF[e.uf]?.[0]||35)}${x('cNF',cNF)}${x('natOp',semAcento($('#natOp').value))}<mod>55</mod>${x('serie',serie)}${x('nNF',nNF)}${x('dhEmi',hoje())}${x('dhSaiEnt',hoje())}<tpNF>0</tpNF><idDest>3</idDest>${x('cMunFG',e.cmun)}<tpImp>1</tpImp><tpEmis>1</tpEmis>${x('cDV',ch.slice(-1))}<tpAmb>2</tpAmb><finNFe>1</finNFe><indFinal>0</indFinal><indPres>9</indPres><procEmi>0</procEmi><verProc>nfimp-0.2</verProc></ide>`+
+  `<emit>${x('CNPJ',e.cnpj)}${x('xNome',semAcento(e.nome))}${x('xFant',semAcento(e.fant))}<enderEmit>${x('xLgr',semAcento(e.end))}<nro>S/N</nro>${x('xBairro',semAcento(e.bai))}${x('cMun',e.cmun)}${x('xMun',semAcento(e.mun))}${x('UF',e.uf)}${x('CEP',String(e.cep||'').replace(/\D/g,''))}<cPais>1058</cPais><xPais>BRASIL</xPais></enderEmit>${x('IE',String(e.ie||'').replace(/\D/g,''))}<CRT>${simples?1:3}</CRT></emit>`+
+  `<dest><idEstrangeiro/>${x('xNome',forn)}<enderDest>${x('xLgr',semAcento($('#fornEnd').value||'EXTERIOR').slice(0,60))}<nro>SN</nro><xBairro>NAO INFORMADO</xBairro><cMun>9999999</cMun><xMun>EXTERIOR</xMun><UF>EX</UF>${x('cPais',$('#pais').value)}${x('xPais',semAcento($('#paisNome').value).slice(0,60))}</enderDest><indIEDest>9</indIEDest></dest>`+
+  dets+`<total><ICMSTot>${x('vBC',f2(T.bc))}${x('vICMS',f2(T.icms))}<vICMSDeson>0.00</vICMSDeson>${x('vFCP',f2(T.fcp))}<vBCST>0.00</vBCST><vST>0.00</vST><vFCPST>0.00</vFCPST><vFCPSTRet>0.00</vFCPSTRet>${x('vProd',f2(T.vProd))}${x('vFrete',f2(T.frete))}${x('vSeg',f2(T.seg))}<vDesc>0.00</vDesc>${x('vII',f2(T.ii))}${x('vIPI',f2(T.ipi))}<vIPIDevol>0.00</vIPIDevol>${x('vPIS',f2(T.pis))}${x('vCOFINS',f2(T.cof))}${x('vOutro',f2(T.outro))}${x('vNF',f2(T.nf))}</ICMSTot>`+
+  (c.ibsOn?`<IBSCBSTot>${x('vBCIBSCBS',f2(T.bcIBS))}<gIBS><gIBSUF><vDif>0.00</vDif><vDevTrib>0.00</vDevTrib>${x('vIBSUF',f2(T.ibs))}</gIBSUF><gIBSMun><vDif>0.00</vDif><vDevTrib>0.00</vDevTrib><vIBSMun>0.00</vIBSMun></gIBSMun>${x('vIBS',f2(T.ibs))}<vCredPres>0.00</vCredPres><vCredPresCondSus>0.00</vCredPresCondSus></gIBS><gCBS><vDif>0.00</vDif><vDevTrib>0.00</vDevTrib>${x('vCBS',f2(T.cbs))}<vCredPres>0.00</vCredPres><vCredPresCondSus>0.00</vCredPresCondSus></gCBS></IBSCBSTot>`:'')+
+  `</total><transp>${x('modFrete',$('#modFrete').value)}${transporta()}${qVol||pB?`<vol>${x('qVol',qVol)}${x('esp',esp)}${x('marca',semAcento($('#marca').value))}${pL?x('pesoL',pL.toFixed(3)):''}${pB?x('pesoB',pB.toFixed(3)):''}</vol>`:''}</transp><pag><detPag><indPag>0</indPag><tPag>90</tPag><vPag>0.00</vPag></detPag></pag><infAdic>${x('infCpl',infCpl())}</infAdic></infNFe></NFe>`;
+}
+function renderDanfe(){
+  const e=R.e,T=R.T,c=R.cfg,cs=e.reg==='1'?'1/900':c.red>0?'1/20':'1/00';
+  const caixa=(a,b)=>`<div><small>${a}</small><b>${esc(b)}</b></div>`;
+  $('#danfe').innerHTML=`<div class="h"><div><small>Emitente</small><b>${esc(e.nome)}</b><br>${esc(fmtCnpj(e.cnpj))} · IE ${esc(e.ie||'—')}</div><div><small>0 – Entrada · NF-e nº ${esc($('#nNF').value)} · série ${esc($('#serie').value)}</small><b>${esc($('#natOp').value)}</b></div><div><small>Remetente (exterior)</small><b>${esc($('#forn').value||'—')}</b><br>${esc($('#fornEnd').value)} · ${esc($('#paisNome').value)}</div></div>
+  <div class="ttl">CÁLCULO DO IMPOSTO</div>
+  <div class="h">${[['Base de cálc. do ICMS',T.bc],['Valor do ICMS',T.icms],['V. imp. importação',T.ii],['Valor do PIS',T.pis],['V. total produtos',T.vProd],['Valor do frete',T.frete],['Valor do seguro',T.seg],['Valor do AFRMM',c.afrmm],['Outras despesas',T.outro],['Valor total IPI',T.ipi],['Valor da COFINS',T.cof],['V. total da nota',T.nf]].map(([a,b])=>caixa(a,n2(b))).join('')}</div>
+  <div class="ttl">TRANSPORTADOR / VOLUMES TRANSPORTADOS</div>
+  <div class="h">${caixa('Razão social',$('#t_nome').value||'—')}${caixa('Frete',$('#modFrete').selectedOptions[0].text)}${caixa('CNPJ/CPF',fmtCnpj(docT())||docT()||'—')}${caixa('Inscrição estadual',$('#t_ie').value||'—')}${caixa('Endereço',$('#t_end').value||'—')}${caixa('Município / UF',($('#t_mun').value||'—')+($('#t_uf').value?' / '+$('#t_uf').value:''))}</div>
+  <div class="h">${caixa('Quantidade',$('#qVol').value||'—')}${caixa('Espécie',$('#esp').value||'—')}${caixa('Marca',$('#marca').value||'—')}${caixa('Peso bruto',$('#pesoB').value||'—')}${caixa('Peso líquido',$('#pesoL').value||'—')}</div>
+  <div class="ttl">DADOS DOS PRODUTOS / SERVIÇOS</div>
+  <div class="scroll"><table class="stack"><thead><tr><th>Código</th><th>Descrição</th><th>NCM/SH</th><th>O/CST</th><th>CFOP</th><th>Un</th><th class="n">Quant.</th><th class="n">V. unit.</th><th class="n">V. total</th><th class="n">BC ICMS</th><th class="n">V. ICMS</th><th class="n">V. IPI</th><th class="n">Alíq. ICMS</th><th class="n">Alíq. IPI</th></tr></thead><tbody>${R.map(r=>`<tr><td>${esc(r.cProd)}</td><td>${esc(r.desc)}</td><td>${esc(r.ncm)}</td><td>${cs}</td><td>${esc($('#cfop').value)}</td><td>${esc(r.un)}</td><td class="n">${r.q.toLocaleString('pt-BR',{minimumFractionDigits:4})}</td><td class="n">${r.vUn.toLocaleString('pt-BR',{minimumFractionDigits:4,maximumFractionDigits:4})}</td><td class="n">${n2(r.vProd)}</td><td class="n">${n2(r.bc)}</td><td class="n">${n2(r.icms)}</td><td class="n">${n2(r.ipi)}</td><td class="n">${n2(c.pICMS)}</td><td class="n">${n2(r.pIPI)}</td></tr>`).join('')}</tbody></table></div>
+  <div class="ttl" style="border-top:1px solid var(--ink)">DADOS ADICIONAIS</div><div style="padding:10px"><small class="muted">Informações complementares</small><div>${esc(infCpl())}</div></div>`;
+  $('#xml').textContent=gerarXML();
+}
+
+/* ---------- arquivo ---------- */
+async function abrir(f){
+  $('#fileMsg').textContent='Lendo '+f.name+'…';
+  try{const isPdf=/\.pdf$/i.test(f.name)||f.type==='application/pdf';
+    const d=isPdf?await lerPDF(new Uint8Array(await f.arrayBuffer())):lerXML(await f.text());
+    aplicarDI(d);$('#fileMsg').textContent=`${f.name}: DI ${d.nDI}, ${d.adicoes.length} adição(ões), ${itens.length} item(ns).`;}
+  catch(e){$('#fileMsg').textContent=e.message;}
+}
+$('#file').addEventListener('change',async e=>{const f=e.target.files[0];if(f){await abrir(f);e.target.value=''}});
+const dz=$('#drop');dz.addEventListener('dragover',e=>{e.preventDefault();dz.classList.add('on')});dz.addEventListener('dragleave',()=>dz.classList.remove('on'));
+dz.addEventListener('drop',e=>{e.preventDefault();dz.classList.remove('on');const f=e.dataTransfer.files[0];if(f)abrir(f)});
+$('#demo').addEventListener('click',()=>{aplicarDI(lerXML(EXEMPLO));$('#fileMsg').textContent='DI de exemplo carregada (dados fictícios).'});
+
+$('#copy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('#xml').textContent);$('#saveMsg').textContent='XML copiado.'}catch(e){$('#saveMsg').textContent='Não consegui copiar; abra "Ver XML" e copie manualmente.'}});
+$('#save').addEventListener('click',async()=>{
+  if(!empAtiva){$('#saveMsg').textContent='Cadastre a empresa antes de salvar.';return}
+  const n={id:novoId(),emp:empAtiva.id,empNome:empAtiva.fant||empAtiva.nome,nDI:$('#nDI').value,serie:$('#serie').value,nNF:$('#nNF').value,data:new Date().toLocaleDateString('pt-BR'),total:R.T.nf,xml:$('#xml').textContent};
+  $('#saveMsg').textContent='Salvando…';
+  try{await gravar('notas',n);await salvarTransp();
+    if(SRV){await carregar();$('#saveMsg').textContent=`Rascunho da nota ${n.nNF} salvo em Notas salvas.`;return n}
+    const prox={...empAtiva,num:String((parseInt(n.nNF,10)||0)+1)};await gravar('empresas',prox);await carregar();preencherNum();calcular();$('#saveMsg').textContent=`Rascunho da nota ${n.nNF} salvo. Próximo número: ${prox.num}.`;}
+  catch(e){$('#saveMsg').textContent='Não foi possível salvar: '+e.message}});
+function renderNotas(){
+  notas.sort((a,b)=>String(b.id).localeCompare(String(a.id),undefined,{numeric:true}));
+  const ST={rascunho:['Rascunho',''],autorizada:['Autorizada','chk'],rejeitada:['Rejeitada','bad']};
+  const nomeEmp=n=>n.empNome||((empresas.find(e=>String(e.id)===String(n.emp))||{}).fant)||((empresas.find(e=>String(e.id)===String(n.emp))||{}).nome)||'';
+  const dataBRs=d=>/^\d{4}-/.test(d||'')?new Date(d).toLocaleDateString('pt-BR'):(d||'');
+  $('#notaList').innerHTML=notas.length?notas.map(n=>{const st=ST[n.status]||ST.rascunho;
+    const acoes=SRV?`${n.status!=='autorizada'?`<button type="button" data-emit="${esc(n.id)}">Transmitir</button> `:''}<a class="ghost btnl" href="/api/notas/${encodeURIComponent(n.id)}/xml">XML</a>${n.status==='autorizada'?` <a class="ghost btnl" href="/api/notas/${encodeURIComponent(n.id)}/danfe" target="_blank" rel="noopener">DANFE</a>`:''}`
+      :`<button class="ghost" data-xml="${esc(n.id)}" type="button">Copiar XML</button>`;
+    const sit=SRV?`<br><span class="${st[1]}">${st[0]}</span>${n.ambiente===2?' <span class="muted">(homologação)</span>':''}${n.cstat?`<br><span class="muted">${esc(n.cstat)} – ${esc(n.xmotivo)}</span>`:''}`:'';
+    return `<tr><td>${esc(n.serie)}/${esc(n.nNF)}${sit}</td><td>${esc(nomeEmp(n))}</td><td>${esc(n.nDI)}</td><td>${esc(dataBRs(n.data))}</td><td class="n">${brl(+n.total)}</td><td><div class="row">${acoes}</div></td></tr>`}).join(''):'<tr><td colspan="6" class="empty">Nenhuma nota salva ainda. Emita uma nota e use "Salvar rascunho".</td></tr>';
+}
+$('#notaList').addEventListener('click',async ev=>{
+  const em=ev.target.closest('[data-emit]');if(em){await transmitir(em.dataset.emit,em);return}
+  const id=ev.target.dataset.xml;if(!id)return;const n=notas.find(x=>x.id===id);try{await navigator.clipboard.writeText(n.xml);ev.target.textContent='Copiado'}catch(e){ev.target.textContent='Falhou'}});
+async function transmitir(id,btn){if(btn){btn.disabled=true;btn.textContent='Transmitindo…'}
+  try{const n=await api('notas/'+id+'/emitir',{method:'POST'});await carregar();
+    const msg=n.status==='autorizada'?`Nota ${n.nNF} autorizada. Protocolo ${n.protocolo}.`:`SEFAZ respondeu ${n.cstat}: ${n.xmotivo}`;
+    $('#saveMsg').textContent=msg;$('#notasMsg').textContent=msg;$('#notasMsg').className='notice'+(n.status==='autorizada'?'':' warn');return n}
+  catch(e){try{await carregar()}catch(_){}const m='Não foi possível transmitir: '+e.message;$('#saveMsg').textContent=m;$('#notasMsg').textContent=m;$('#notasMsg').className='notice warn';}
+  finally{if(btn){btn.disabled=false;btn.textContent='Transmitir'}}}
+$('#emitir').addEventListener('click',async()=>{
+  if(!empAtiva){$('#saveMsg').textContent='Cadastre a empresa antes de emitir.';return}
+  if(!empAtiva.cert){$('#saveMsg').textContent='Envie o certificado A1 da empresa em Empresas antes de transmitir.';return}
+  const b=$('#emitir');b.disabled=true;b.textContent='Transmitindo…';
+  try{const n={id:novoId(),emp:empAtiva.id,nDI:$('#nDI').value,serie:$('#serie').value,nNF:$('#nNF').value,total:R.T.nf,xml:$('#xml').textContent};
+    await gravar('notas',n);await salvarTransp();const r=await transmitir(n.id);
+    if(r&&r.status==='autorizada'){preencherNum();calcular();}}
+  catch(e){$('#saveMsg').textContent='Não foi possível transmitir: '+e.message}
+  finally{b.disabled=false;b.textContent='Salvar e transmitir à SEFAZ'}});
+/* ---------- servidor: login, certificado ---------- */
+function modoServidor(me){
+  $('#who').textContent=me.nome;$('#sair').classList.remove('hide');$('#emitir').classList.remove('hide');
+  $('#certBox').classList.remove('hide');$('#certOff').classList.add('hide');$('#login').classList.add('hide');
+  nota0='Notas transmitidas direto à SEFAZ com o certificado de cada empresa. Use Homologação para testar antes de passar para Produção.';}
+function ambienteUI(){const e=empAtiva;const prod=SRV&&e&&String(e.ambiente)==='1';
+  $('.env').textContent=SRV?(prod?'● Produção':'● Homologação'):'● Teste';$('.env').style.color=prod?'var(--ok)':'';
+  $('#footEnv').textContent=SRV?(prod?'Produção: notas com valor fiscal.':'Homologação: notas sem valor fiscal.'):'Ambiente de teste: não transmite à SEFAZ.';}
+function mostrarLogin(){$('#login').classList.remove('hide');$('#lg_email').focus();}
+let lgModo='entrar';
+$('#lg_troca').addEventListener('click',()=>{lgModo=lgModo==='entrar'?'registrar':'entrar';$('#lg_nomeW').classList.toggle('hide',lgModo==='entrar');
+  $('#lg_titulo').textContent=lgModo==='entrar'?'Entrar':'Criar conta';$('#lg_btn').textContent=lgModo==='entrar'?'Entrar':'Criar conta';
+  $('#lg_troca').textContent=lgModo==='entrar'?'Criar uma conta':'Já tenho conta';$('#lg_msg').textContent='';});
+$('#lgForm').addEventListener('submit',async ev=>{ev.preventDefault();$('#lg_msg').textContent='Aguarde…';
+  try{const me=await api(lgModo,{method:'POST',body:JSON.stringify({nome:$('#lg_nome').value,email:$('#lg_email').value,senha:$('#lg_senha').value})});
+    $('#lg_senha').value='';modoServidor(me);await carregar();}catch(e){$('#lg_msg').textContent=e.message}});
+$('#sair').addEventListener('click',async()=>{try{await api('sair',{method:'POST'})}catch(e){}location.reload()});
+$('#certEnviar').addEventListener('click',async()=>{
+  if(!editId||!/^\d+$/.test(String(editId))){$('#certInfo').textContent='Salve a empresa primeiro.';return}
+  const f=$('#certFile').files[0];if(!f){$('#certInfo').textContent='Escolha o arquivo .pfx.';return}
+  const fd=new FormData();fd.append('pfx',f);fd.append('senha',$('#certSenha').value);$('#certInfo').textContent='Enviando…';
+  try{const e=await api('empresas/'+editId+'/certificado',{method:'POST',body:fd});$('#certSenha').value='';$('#certFile').value='';await carregar();certUI(e);}
+  catch(e){$('#certInfo').textContent=e.message}});
+function certUI(e){if(!SRV)return;$('#certInfo').innerHTML=e&&e.cert?`<span class="chk">Certificado instalado</span>: ${esc(e.cert.titular)}, válido até ${esc(e.cert.validade.split('-').reverse().join('/'))}. Envie outro para substituir.`:'Salve a empresa e depois envie o certificado. Ele é guardado criptografado no servidor e só é usado para assinar as notas.';}
+iniciar();
+}
+</script>
+</body>
+</html>
