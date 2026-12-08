@@ -104,7 +104,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
 .chip{font-size:11.5px;font-weight:650;padding:3px 10px;border-radius:99px;background:var(--surface);border:1px solid var(--line2);color:var(--ink2)}
 
 /* etapas */
-.steps{position:sticky;top:79px;z-index:4;display:flex;gap:4px;overflow-x:auto;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:5px;margin-bottom:20px;box-shadow:var(--shadow)}
+.steps{position:sticky;top:116px;z-index:4;display:flex;gap:4px;overflow-x:auto;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:5px;margin-bottom:20px;box-shadow:var(--shadow)}
 .steps button{flex:1 0 auto;background:transparent;border:0;box-shadow:none;color:var(--ink2);font-weight:600;font-size:13px;min-height:36px;padding:6px 12px;border-radius:8px;justify-content:center}
 .steps button i{font-style:normal;display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--soft);border:1px solid var(--line2);font-size:11.5px;font-weight:750}
 .steps button:hover{background:var(--soft);filter:none;color:var(--teal)}
@@ -124,7 +124,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
 /* itens e totais */
 .split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,320px);gap:20px;align-items:start}
 @media(max-width:1150px){.split{grid-template-columns:minmax(0,1fr)}}
-.totals{background:radial-gradient(120% 80% at 100% 0%,#1e3a80 0%,transparent 60%),linear-gradient(180deg,#0e1d3d,#0b1730);color:#fff;border-radius:16px;padding:24px;position:sticky;top:140px;box-shadow:var(--shadow2)}
+.totals{background:radial-gradient(120% 80% at 100% 0%,#1e3a80 0%,transparent 60%),linear-gradient(180deg,#0e1d3d,#0b1730);color:#fff;border-radius:16px;padding:24px;position:sticky;top:180px;box-shadow:var(--shadow2)}
 .totals .lbl{font-size:12px;color:#8ea0c9;font-weight:650;text-transform:uppercase;letter-spacing:.06em}
 .totals .big{font-size:clamp(28px,2.8vw,34px);font-weight:800;line-height:1.1;white-space:nowrap;font-variant-numeric:tabular-nums;margin:6px 0 6px;letter-spacing:-.02em}
 .totals .sub{font-size:13px;color:#b9c6e6}
@@ -347,6 +347,12 @@ a.btnl:hover{border-color:var(--teal);color:var(--teal)}
       <label>Natureza da operação<input id="natOp" value="IMPORTACAO"></label>
       <label>CFOP<select id="cfop"><option value="3102">3102 – Compra para comercialização</option><option value="3101">3101 – Compra para industrialização</option><option value="3551">3551 – Compra de ativo imobilizado</option><option value="3556">3556 – Uso e consumo</option></select></label>
     </div>
+    <div class="sec" style="margin:0 0 20px;border:0;padding:0"><h3>Dados adicionais da nota</h3>
+      <label>Informações complementares (saem no quadro "Dados adicionais" da DANFE)<textarea id="infTxt" rows="5" maxlength="5000" style="resize:vertical;line-height:1.5"></textarea></label>
+      <div class="row" style="margin:8px 0 14px"><button type="button" class="ghost" id="infRefaz" style="min-height:34px;padding:5px 12px;font-size:13px">Refazer texto automático</button><span class="muted" id="infInfo">Preenchido com DI, local de desembaraço e conhecimento de embarque. Pode editar à vontade.</span></div>
+      <label>Texto extra para todas as notas desta empresa<input id="infExtra" maxlength="1000" placeholder="Ex.: Pedido de compra, observações internas, dados bancários…"></label>
+      <p class="muted" style="margin:6px 0 0">Esse texto fica salvo e entra no fim das informações complementares das próximas notas.</p>
+    </div>
     <div id="danfe" class="danfe"></div>
     <div class="row" style="margin:18px 0 10px">
       <button id="save" type="button">Salvar rascunho</button>
@@ -486,7 +492,7 @@ async function carregar(){
   $('#modeNote').innerHTML=esc(nota0)+(empresas.length?'':' <b>Comece cadastrando sua empresa em <a href="#empresas">Empresas</a>.</b>');
   if(di)calcular();
 }
-function ativar(e){empAtiva=e;try{localStorage.setItem('nfimp_ativa',e?e.id:'')}catch(_){}renderEmpresas();}
+function ativar(e){empAtiva=e;try{localStorage.setItem('nfimp_ativa',e?e.id:'')}catch(_){}renderEmpresas();if(typeof carregaExtra==='function')carregaExtra();}
 function renderEmpresas(){ambienteUI();
   $('#empSel').innerHTML=empresas.length?empresas.map(e=>`<option value="${esc(e.id)}"${e===empAtiva?' selected':''}>${esc(e.fant||e.nome)} · ${esc(e.uf)}</option>`).join(''):'<option value="">Nenhuma empresa</option>';
   const reg={1:'Simples Nacional',2:'Lucro Presumido',3:'Lucro Real'};
@@ -670,7 +676,7 @@ function aplicarDI(d){
     $('#cadImp').addEventListener('click',()=>{formEmp(null,{nome:d.imp.nome,cnpj:fmtCnpj(cn),uf:d.imp.uf,mun:d.imp.mun,end:d.imp.end,bai:d.imp.bai,cep:d.imp.cep});location.hash='empresas';});}
   $('#ufDes').value=empAtiva?empAtiva.uf:'SP';
   for(const k of ['t_nome','t_doc','t_ie','t_end','t_mun','marca'])$('#'+k).value='';$('#t_uf').value='';$('#t_ok').textContent='';if(!ultimoTransp())sugerirTransp(d);
-  preencherNum();$('#work').classList.remove('hide');$('#drop').classList.add('mini');$('#drop b').textContent='Documento carregado';calcular();
+  infDirty=false;carregaExtra();preencherNum();$('#work').classList.remove('hide');$('#drop').classList.add('mini');$('#drop b').textContent='Documento carregado';calcular();
 }
 function preencherNum(){if(!empAtiva){if($('#pICMS').value==='')$('#pICMS').value=18;return}$('#pICMS').value=empAtiva.icms;$('#serie').value=empAtiva.serie||1;$('#nNF').value=empAtiva.num||1;}
 
@@ -772,12 +778,20 @@ function chave(e,serie,nNF,cNF){const d=new Date(),aamm=String(d.getFullYear()).
 const x=(t,v)=>v===''||v==null?'':`<${t}>${esc(v)}</${t}>`;
 function hoje(){const d=new Date(),p=n=>String(n).padStart(2,'0');return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}-03:00`}
 const dBR=s=>String(s||'').split('-').reverse().join('/');
-function infCpl(){const e=R.e,T=R.T,c=R.cfg;const v=id=>$('#'+id).value;const p=[];
+function autoInf(){const e=R.e,T=R.T,c=R.cfg;const v=id=>$('#'+id).value;const p=[];
   if(e.reg==='1')p.push('Documento emitido por ME ou EPP optante pelo Simples Nacional. Nao gera direito a credito fiscal de IPI.');
-  p.push(`Conforme DI Nr. ${v('nDI')} registrada em ${dBR(v('dDI'))}${v('dDes')?', desembaracada em '+dBR(v('dDes')):''}, em ${v('xLoc')}.`);
+  p.push(`Conforme ${di&&di.duimp?'DUIMP':'DI'} Nr. ${v('nDI')} registrada em ${dBR(v('dDI'))}${v('dDes')?', desembaracada em '+dBR(v('dDes')):''}, em ${v('xLoc')}.`);
   p.push(`Valores na NF-e de entrada: II R$ ${n2(T.ii)}; IPI R$ ${n2(T.ipi)}; PIS R$ ${n2(T.pis)}; COFINS R$ ${n2(T.cof)}; taxa Siscomex R$ ${n2(c.sisc)}${c.afrmm?'; AFRMM R$ '+n2(c.afrmm):''}.`);
   if(v('bl'))p.push('Conhecimento de embarque: '+v('bl')+'.');if(v('ref'))p.push('Ref.: '+v('ref')+'.');
   return semAcento(p.join(' '));}
+let infDirty=false;
+function infCpl(){const base=infDirty?$('#infTxt').value.trim():autoInf();const ex=$('#infExtra').value.trim();
+  return semAcento([base,ex].filter(Boolean).join(' ')).replace(/\s+/g,' ').slice(0,5000);}
+const extraKey=()=>'nfimp_infExtra_'+(empAtiva?empAtiva.id:'');
+function carregaExtra(){try{$('#infExtra').value=localStorage.getItem(extraKey())||''}catch(e){}}
+$('#infTxt').addEventListener('input',()=>{infDirty=true;di&&calcular();});
+$('#infRefaz').addEventListener('click',()=>{infDirty=false;di&&calcular();});
+$('#infExtra').addEventListener('input',()=>{try{localStorage.setItem(extraKey(),$('#infExtra').value)}catch(e){}di&&calcular();});
 function gerarXML(){
   const e=R.e,T=R.T,c=R.cfg,serie=$('#serie').value||1,nNF=$('#nNF').value||1,cNF=String(Math.floor(Math.random()*1e8)).padStart(8,'0');
   const ch=chave(e,serie,nNF,cNF),simples=e.reg==='1',cstPC=e.reg==='3'?'50':'70',cstIPI=e.ipi==='1'?'00':'49',cfop=$('#cfop').value,forn=semAcento($('#forn').value||'EXPORTADOR NO EXTERIOR').slice(0,60);
@@ -802,6 +816,7 @@ function gerarXML(){
 function renderDanfe(){
   const e=R.e,T=R.T,c=R.cfg,cs=e.reg==='1'?'1/900':c.red>0?'1/20':'1/00';
   const caixa=(a,b)=>`<div><small>${a}</small><b>${esc(b)}</b></div>`;
+  if(!infDirty&&document.activeElement!==$('#infTxt'))$('#infTxt').value=autoInf();
   $('#danfe').innerHTML=`<div class="h"><div><small>Emitente</small><b>${esc(e.nome)}</b><br>${esc(fmtCnpj(e.cnpj))} · IE ${esc(e.ie||'—')}</div><div><small>0 – Entrada · NF-e nº ${esc($('#nNF').value)} · série ${esc($('#serie').value)}</small><b>${esc($('#natOp').value)}</b></div><div><small>Remetente (exterior)</small><b>${esc($('#forn').value||'—')}</b><br>${esc($('#fornEnd').value)} · ${esc($('#paisNome').value)}</div></div>
   <div class="ttl">CÁLCULO DO IMPOSTO</div>
   <div class="h">${[['Base de cálc. do ICMS',T.bc],['Valor do ICMS',T.icms],['V. imp. importação',T.ii],['Valor do PIS',T.pis],['V. total produtos',T.vProd],['Valor do frete',T.frete],['Valor do seguro',T.seg],['Valor do AFRMM',c.afrmm],['Outras despesas',T.outro],['Valor total IPI',T.ipi],['Valor da COFINS',T.cof],['V. total da nota',T.nf]].map(([a,b])=>caixa(a,n2(b))).join('')}</div>
