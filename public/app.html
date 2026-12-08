@@ -285,6 +285,7 @@ a.btnl:hover{border-color:var(--teal);color:var(--teal)}
       <label>Taxa Siscomex (R$)<input id="sisc" inputmode="decimal"></label>
       <label>AFRMM (R$)<input id="afrmm" inputmode="decimal" value="0"></label>
       <label>Outras despesas aduaneiras (R$)<input id="outras" inputmode="decimal" value="0"></label>
+      <label>Valor do ICMS (R$), se quiser informar<input id="icmsMan" inputmode="decimal" placeholder="Vazio = cálculo automático"></label>
       <label>ICMS no total da nota<select id="icmsTot"><option value="1">Somar no total</option><option value="0">Não somar</option></select></label>
       <label>IBS/CBS (teste 2026)<select id="ibsOn"><option value="1">Destacar CBS 0,9% e IBS 0,1%</option><option value="0">Não destacar</option></select></label>
     </div></div>
@@ -662,7 +663,7 @@ function aplicarDI(d){
       itens.push({adi:ad.n,seq:it.seq,desc:semAcento(it.desc).toUpperCase(),ncm:ad.ncm,q:it.q,un:un(it.un),vProd:vp[k],frete:fr[k],seg:sg[k],vmle:it.vmle||0,pesoKg:it.pesoKg||0,semIPI:!!ad.semIPI,...o,o});});}
   $('#duimpBox').classList.toggle('hide',!d.duimp);
   if(d.duimp){$('#dTaxa').value=d.taxa||'';$('#dFrete').value='0';$('#dSeg').value='0';$('#dAcr').value='0';renderNcm();redistribuir();}
-  for(const k of ['nDI','dDI','dDes','xLoc','forn','fornEnd','paisNome','bl','ref','qVol','esp'])$('#'+k).value=d[k]??'';
+  for(const k of ['nDI','dDI','dDes','xLoc','forn','fornEnd','paisNome','bl','ref','qVol','esp'])$('#'+k).value=d[k]??'';$('#icmsMan').value='';
   $('#pesoB').value=d.pesoB?d.pesoB.toFixed(3):'';$('#pesoL').value=d.pesoL?d.pesoL.toFixed(3):'';
   const PN=[['CHINA','1600'],['TAIWAN','1619'],['HONG KONG','3514'],['ESTADOS UNIDOS','2496'],['ALEMANHA','0230'],['JAPAO','3999'],['COREIA','1902'],['INDIA','3611'],['VIETNA','8583'],['MEXICO','4936'],['ESPANHA','2453'],['FRANCA','2755'],['REINO UNIDO','6289'],['ITALIA','3867'],['PARAGUAI','5860'],['URUGUAI','8451'],['ARGENTINA','0639'],['TAILANDIA','7676'],['MALASIA','4553'],['INDONESIA','3654'],['TURQUIA','8273']];
   const pn=PN.find(([n])=>semAcento(d.paisNome||'').toUpperCase().includes(n));
@@ -713,6 +714,11 @@ function calcular(){
       cProd:di&&di.duimp?`${String($('#nDI').value).replace(/[^0-9A-Z]/gi,'')}${String(it.adi).padStart(4,'0')}`:`${String($('#nDI').value).replace(/\D/g,'')}${String(it.adi).padStart(3,'0')}${String(it.seq).padStart(3,'0')}`};
     for(const f of ['vProd','frete','seg','va','ii','ipi','pis','cof','bc','icms','fcp','desp','cbs','ibs','bcIBS','outro'])T[f]+=o[f];return o;});
   for(const k in T)T[k]=r2(T[k]);
+  // ICMS informado pelo usuário: reparte entre os itens na proporção do cálculo e acha a base pela alíquota
+  const icmsMan=pf($('#icmsMan').value);T.icmsAuto=T.icms;
+  if(icmsMan>0&&pICMS>0&&R.length){const base=T.icms||R.reduce((a,o)=>a+o.va,0);let soma=0;
+    R.forEach((o,k)=>{const peso=T.icms?o.icms:o.va;o.icms=k===R.length-1?r2(icmsMan-soma):r2(icmsMan*peso/base);soma=r2(soma+o.icms);o.bc=r2(o.icms/(pICMS/100));o.fcp=r2(o.bc*pFCP/100);});
+    T.icms=r2(icmsMan);T.bc=r2(R.reduce((a,o)=>a+o.bc,0));T.fcp=r2(R.reduce((a,o)=>a+o.fcp,0));}
   T.nf=r2(T.vProd+T.frete+T.seg+T.ii+T.ipi+T.outro+(icmsTot?T.icms+T.fcp:0));
   R.T=T;R.e=e;R.cfg={pICMS,pFCP,red,sisc,afrmm,outras,ibsOn,icmsTot};
   const credIPI=e.ipi==='1'?T.ipi:0,credPC=e.reg==='3'?T.pis+T.cof:0,credICMS=e.reg==='1'?0:T.icms+T.fcp;
@@ -720,7 +726,7 @@ function calcular(){
   renderItens();
   const fed=r2(T.ii+T.ipi+T.pis+T.cof);
   $('#k_va').textContent=brl(T.va);$('#k_va2').textContent=`${R.length} itens · frete ${brl(T.frete)}`;
-  $('#k_fed').textContent=brl(fed);$('#k_icms').textContent=brl(T.icms+T.fcp);$('#k_icms2').textContent=`${pICMS}% sobre ${brl(T.bc)}`;
+  $('#k_fed').textContent=brl(fed);$('#k_icms').textContent=brl(T.icms+T.fcp);$('#k_icms2').textContent=icmsMan>0?`Informado · cálculo seria ${brl(T.icmsAuto)}`:`${pICMS}% sobre ${brl(T.bc)}`;
   $('#k_nf').textContent=brl(T.nf);$('#k_nf2').textContent=`NF-e ${$('#serie').value||'–'}/${$('#nNF').value||'–'} · CFOP ${$('#cfop').value}`;
   $('#tNF').textContent=brl(T.nf);
   $('#tCusto').textContent=`Custo da mercadoria, descontados os créditos do regime: ${brl(custo)}`;
@@ -743,7 +749,7 @@ function renderItens(){
 }
 $('#itens').addEventListener('change',ev=>{const f=ev.target.dataset.f,k=+ev.target.closest('tr').dataset.k;if(!f)return;
   itens[k][f]=['desc','ncm'].includes(f)?ev.target.value.trim():pf(ev.target.value);calcular();});
-['pICMS','sisc','afrmm','outras','icmsTot','ibsOn','ufDes','via','serie','nNF','natOp','cfop','nDI','dDI','dDes','xLoc','forn','fornEnd','pais','paisNome','interm','bl','ref','qVol','esp','pesoB','pesoL','modFrete','marca','t_doc','t_ie','t_end','t_mun','t_uf'].forEach(id=>$('#'+id).addEventListener('change',()=>di&&calcular()));
+['pICMS','sisc','afrmm','outras','icmsMan','icmsTot','ibsOn','ufDes','via','serie','nNF','natOp','cfop','nDI','dDI','dDes','xLoc','forn','fornEnd','pais','paisNome','interm','bl','ref','qVol','esp','pesoB','pesoL','modFrete','marca','t_doc','t_ie','t_end','t_mun','t_uf'].forEach(id=>$('#'+id).addEventListener('change',()=>di&&calcular()));
 
 /* ---------- transportadora ---------- */
 const docT=()=>$('#t_doc').value.replace(/\D/g,'');
